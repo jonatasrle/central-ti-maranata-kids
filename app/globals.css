@@ -3199,14 +3199,72 @@ tbody tr:hover {
   font-size: 9px;
 }
 
-.check-shortcut {
+.shift-banner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 235px;
+  align-items: center;
+  gap: 32px;
+  overflow: hidden;
+  margin-bottom: 23px;
+  padding: 28px 32px;
+  border-radius: 15px;
+  background: #17386d;
+  color: #fff;
+}
+.shift-banner::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  width: 360px;
+  height: 360px;
+  right: -130px;
+  top: -210px;
+  border: 1px solid #ffffff12;
+  border-radius: 50%;
+  box-shadow: 0 0 0 44px #ffffff04, 0 0 0 88px #ffffff03;
+}
+.shift-details, .shift-check { position: relative; z-index: 1; }
+.shift-label {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 20px 24px;
-  margin-bottom: 23px;
+  gap: 8px;
+  color: #c1d3ee;
+  font-size: 11px;
+  font-weight: 550;
 }
-.check-shortcut h2 { margin: 0 0 6px; font-size: 17px; }
-.check-shortcut p { margin: 0; color: var(--muted); font-size: 12px; }
+.shift-banner h2 {
+  margin: 13px 0 20px;
+  font-size: clamp(22px, 2.2vw, 30px);
+  line-height: 1.3;
+  letter-spacing: -0.7px;
+}
+.shift-banner h2::first-letter { text-transform: uppercase; }
+.shift-details > p { color: #d4e1f3; font-size: 13px; }
+.shift-team { display: flex; align-items: center; gap: 13px; font-size: 13px; line-height: 1.6; }
+.shift-avatars { display: flex; flex-shrink: 0; padding-left: 5px; }
+.shift-avatars .avatar { margin-left: -5px; border: 2px solid #17386d; }
+.shift-team-label { display: block; color: #b9cce6; font-size: 10px; }
+.shift-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid #ffffff24;
+  border-radius: 12px;
+  background: #ffffff08;
+}
+.shift-check-heading { display: flex; align-items: center; gap: 9px; }
+.shift-check-heading h3 { margin: 0; font-size: 15px; }
+.shift-status { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #d4e1f3; }
+.shift-status > span { width: 6px; height: 6px; border-radius: 50%; background: #abc4e9; }
+.shift-status.done > span { background: #93da64; }
+.shift-status.pending > span { background: #ffae73; }
+.shift-check .btn { width: 100%; justify-content: space-between; min-height: 40px; }
+@media (max-width: 680px) {
+  .shift-banner { grid-template-columns: 1fr; gap: 22px; padding: 24px; }
+  .shift-banner h2 { font-size: 24px; }
+  .shift-team { align-items: flex-start; }
+  .shift-check { gap: 12px; }
+}

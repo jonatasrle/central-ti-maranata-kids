@@ -992,14 +992,66 @@ export default function Central() {
   );
   const renderDashboard = () => (
     <>
-      <section className="check-shortcut panel">
-        <div>
-          <h2>Check do T.I.</h2>
-          <p>Registre a presença da equipe e as verificações do domingo.</p>
+      <section className="shift-banner" aria-label="Expediente dominical">
+        <div className="shift-details">
+          <span className="shift-label">
+            <CalendarDays size={16} />
+            {next?.date === today ? "Expediente de hoje" : "Próximo expediente"}
+          </span>
+          <h2>
+            {next
+              ? fmt(next.date, { weekday: "long", day: "2-digit", month: "long" })
+              : "Nenhuma escala publicada"}
+          </h2>
+          {next ? (
+            <div className="shift-team">
+              <span className="shift-avatars" aria-hidden="true">
+                {next.members.map((id: string) => (
+                  <Avatar key={id} name={findName(id)} small />
+                ))}
+              </span>
+              <span>
+                <span className="shift-team-label">Equipe escalada</span>
+                {next.members.map(findName).join(" · ") || "Nenhum integrante definido"}
+              </span>
+            </div>
+          ) : (
+            <p>Consulte as disponibilidades para definir a equipe.</p>
+          )}
         </div>
-        <button className="btn primary" onClick={() => go("check")}>
-          <ClipboardCheck size={17} /> Abrir Check
-        </button>
+        <div className="shift-check">
+          <div className="shift-check-heading">
+            <ClipboardCheck size={21} />
+            <h3>Check do T.I.</h3>
+          </div>
+          <span className={"shift-status " + (
+            next && data.checks.some((c) => c.date === next.date)
+              ? "done"
+              : next?.date === today ? "pending" : "waiting"
+          )}>
+            <span aria-hidden="true" />
+            {next
+              ? data.checks.some((c) => c.date === next.date)
+                ? "Concluído"
+                : next.date === today ? "Pendente" : "Aguardando expediente"
+              : "Sem expediente definido"}
+          </span>
+          <button
+            className="btn primary"
+            onClick={() => {
+              if (next) {
+                setCheckDate(next.date);
+                setCheckTab("fill");
+                go("check");
+              } else go("schedules");
+            }}
+          >
+            {next
+              ? data.checks.some((c) => c.date === next.date) ? "Ver Check" : "Abrir Check"
+              : "Ver escalas"}
+            <ArrowRight size={17} />
+          </button>
+        </div>
       </section>
       <section className="stats">
         <button className="stat" onClick={() => go("requests")}>

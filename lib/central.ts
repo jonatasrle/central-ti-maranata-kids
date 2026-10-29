@@ -214,8 +214,8 @@ export function initialState(): CentralState {
     notices: [
       {
         id: "n1",
-        title: "Bem-vindos à nossa Central T.I.!",
-        body: "Aqui a equipe encontra o que precisa para organizar a rotina e servir ao Maranata Kids. Explore os módulos e teste os fluxos nesta prévia.",
+        title: "Dados de exemplo",
+        body: "Esta prévia usa dados ilustrativos. Alterações ficam neste navegador; arquivos e e-mails não são enviados.",
         date: localDate(),
         read: false,
         type: "Comunicado",

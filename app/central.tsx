@@ -45,7 +45,6 @@ import {
   Wifi,
   Volume2,
   Monitor,
-  HeartHandshake,
   CalendarCheck,
   SlidersHorizontal,
   Copy,
@@ -134,19 +133,19 @@ const nav: { id: NavId; label: string; icon: LucideIcon; group: string }[] = [
   { id: "settings", label: "Configurações", icon: Settings, group: "GESTÃO" },
 ];
 const descriptions: Record<NavId, string> = {
-  dashboard: "Um lugar para organizar, cuidar e servir.",
-  check: "O primeiro cuidado do nosso domingo.",
-  requests: "Os pedidos dos professores, todos no mesmo lugar.",
-  schedules: "Uma equipe organizada para servir melhor.",
+  dashboard: "Solicitações, escalas, checks e comunicados da equipe.",
+  check: "Registro de presença, equipamentos e conectividade por domingo.",
+  requests: "Consulta e registro dos pedidos dos professores.",
+  schedules: "Disponibilidade mensal, sugestões e publicação de escalas.",
   pch: "Disponibilidade permanente da equipe durante a semana.",
-  materials: "Encontre o material certo, sem sair da Central.",
-  calendar: "A programação do Kids, perto de você.",
-  inventory: "O que temos para fazer tudo acontecer.",
-  purchases: "Da necessidade ao recebimento.",
-  credentials: "Os acessos da equipe, com cuidado e segurança.",
-  members: "Pessoas que fazem a diferença nos detalhes.",
-  notices: "Orientações, recados e os avisos da equipe.",
-  settings: "Sua Central, organizada do seu jeito.",
+  materials: "Busca e navegação nas pastas autorizadas do Drive.",
+  calendar: "Eventos do calendário do Kids.",
+  inventory: "Equipamentos e materiais: SKU, quantidade e funcionamento.",
+  purchases: "Solicitações de compra, aprovação e recebimento.",
+  credentials: "Acesso ao cofre de credenciais da equipe.",
+  members: "Cadastro, permissões e histórico de escalas dos integrantes.",
+  notices: "Comunicados e alertas da equipe.",
+  settings: "Usuários, classes, permissões e integrações.",
 };
 function uid() {
   if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
@@ -300,29 +299,6 @@ function Modal({
     </div>
   );
 }
-function Art() {
-  return (
-    <div className="hero-art" aria-hidden="true">
-      <div className="art-spark s1">✦</div>
-      <div className="art-spark s2">✦</div>
-      <div className="art-dot" />
-      <div className="art-card ac-blue">
-        <Monitor size={37} strokeWidth={1.6} />
-        <span />
-      </div>
-      <div className="art-card ac-orange">
-        <Printer size={37} strokeWidth={1.6} />
-      </div>
-      <div className="art-card ac-green">
-        <Check size={43} strokeWidth={2.2} />
-      </div>
-      <div className="art-line" />
-      <div className="art-small">
-        <HeartHandshake size={24} />
-      </div>
-    </div>
-  );
-}
 export default function Central() {
   const [data, setData] = useState<CentralState>(initialState),
     [loaded, setLoaded] = useState(false),
@@ -432,8 +408,19 @@ export default function Central() {
                 Object.keys(initialState()).every((k) =>
                   Array.isArray(parsed[k]),
                 )
-              )
+              ) {
+                const notice = parsed.notices.find((n: Row) =>
+                  n.id === "n1" &&
+                  n.title === "Bem-vindos à nossa Central T.I.!" &&
+                  n.body === "Aqui a equipe encontra o que precisa para organizar a rotina e servir ao Maranata Kids. Explore os módulos e teste os fluxos nesta prévia."
+                );
+                if (notice) {
+                  const updated = initialState().notices.find((n) => n.id === "n1")!;
+                  notice.title = updated.title;
+                  notice.body = updated.body;
+                }
                 setData(parsed);
+              }
             } catch {}
           }
         }
@@ -1005,27 +992,14 @@ export default function Central() {
   );
   const renderDashboard = () => (
     <>
-      <section className="hero">
-        <div className="hero-copy">
-          <span className="eyebrow">
-            <span /> JUNTOS, A GENTE FAZ ACONTECER
-          </span>
-          <h2>
-            Por trás de cada detalhe,
-            <br />
-            um jeito de servir.
-          </h2>
-          <p>
-            A tecnologia apoia. O cuidado transforma.
-            <br />
-            Vamos preparar mais um domingo especial?
-          </p>
-          <button className="btn hero-button" onClick={() => go("check")}>
-            <ClipboardCheck size={17} /> Acessar Check do T.I.{" "}
-            <ArrowRight size={17} />
-          </button>
+      <section className="check-shortcut panel">
+        <div>
+          <h2>Check do T.I.</h2>
+          <p>Registre a presença da equipe e as verificações do domingo.</p>
         </div>
-        <Art />
+        <button className="btn primary" onClick={() => go("check")}>
+          <ClipboardCheck size={17} /> Abrir Check
+        </button>
       </section>
       <section className="stats">
         <button className="stat" onClick={() => go("requests")}>
@@ -1091,7 +1065,7 @@ export default function Central() {
             <small>pastas</small>
           </strong>
           <span className="stat-foot">
-            Tudo em um só lugar <ArrowUpRight size={15} />
+            Abrir biblioteca <ArrowUpRight size={15} />
           </span>
         </button>
       </section>
@@ -1100,7 +1074,7 @@ export default function Central() {
           <div className="section-head">
             <div>
               <h2>Solicitações recentes</h2>
-              <p>Uma mãozinha para os professores.</p>
+              <p>Últimos pedidos recebidos dos professores.</p>
             </div>
             <button className="text-button" onClick={() => go("requests")}>
               Ver todas <ArrowRight size={15} />
@@ -1168,21 +1142,17 @@ export default function Central() {
             </table>
             {!data.requests.length && (
               <Empty
-                title="Nenhuma solicitação por aqui"
+                title="Nenhuma solicitação registrada"
                 body="Os pedidos dos professores aparecerão neste espaço."
               />
             )}
-          </div>
-          <div className="panel-bottom">
-            <span className="soft-dot" /> Cada pedido é uma oportunidade de
-            ajudar.
           </div>
         </section>
         <section className="panel next-panel">
           <div className="section-head">
             <div>
               <h2>Na próxima escala</h2>
-              <p>Quem vai servir com a gente.</p>
+              <p>Integrantes escalados para o próximo domingo.</p>
             </div>
             <span className="round-icon">
               <CalendarDays size={19} />
@@ -1230,7 +1200,7 @@ export default function Central() {
             </>
           ) : (
             <Empty
-              title="Vamos organizar o domingo?"
+              title="Nenhuma escala publicada"
               body="Publique a escala para a equipe acompanhar."
             />
           )}
@@ -1241,9 +1211,9 @@ export default function Central() {
           <div className="section-head">
             <div>
               <h2>
-                <span className="heading-dot" /> No radar da equipe
+                <span className="heading-dot" /> Comunicados
               </h2>
-              <p>Os recados que merecem sua atenção.</p>
+              <p>Últimos comunicados e alertas.</p>
             </div>
             <button className="text-button" onClick={() => go("notices")}>
               Ver recados <ArrowRight size={15} />
@@ -1279,14 +1249,12 @@ export default function Central() {
             <FolderOpen size={46} strokeWidth={1.5} />
             <span>✦</span>
           </div>
-          <h3>Um bom material faz a diferença.</h3>
+          <h3>Biblioteca de materiais</h3>
           <p>
-            Atividades, modelos e orientações
-            <br />
-            sempre ao alcance da equipe.
+            Consulte arquivos e pastas da equipe.
           </p>
           <button className="text-button" onClick={() => go("materials")}>
-            Explorar materiais <ArrowRight size={17} />
+            Abrir materiais <ArrowRight size={17} />
           </button>
         </section>
       </div>
@@ -1405,10 +1373,9 @@ export default function Central() {
           <div className="check-main">
             <section className="panel form-section">
               <div className="section-number">01</div>
-              <h2>Quem está com a gente?</h2>
+              <h2>Membros presentes</h2>
               <p>
-                Confirme os presentes, as faltas e quem veio dar uma força
-                extra.
+                Confirme os presentes, as ausências e os integrantes extras.
               </p>
               <Field label="Data do Check">
                 <input
@@ -1492,8 +1459,8 @@ export default function Central() {
             >
               <section className="panel form-section">
                 <div className="section-number orange">02</div>
-                <h2>Equipamentos prontos?</h2>
-                <p>Um cuidado simples faz o domingo funcionar melhor.</p>
+                <h2>Verificação de equipamentos</h2>
+                <p>Confira a carga das caixas de som e o funcionamento dos equipamentos.</p>
                 <div className="check-question">
                   <span>
                     <Volume2 size={20} />
@@ -1669,11 +1636,7 @@ export default function Central() {
             <span className="summary-icon">
               <ClipboardCheck size={30} />
             </span>
-            <h3>
-              Pequenos checks.
-              <br />
-              Grandes cuidados.
-            </h3>
+            <h3>Resumo do Check</h3>
             <p>Um único registro para toda a equipe deste domingo.</p>
             <div className="progress-line">
               <span
@@ -2889,12 +2852,7 @@ export default function Central() {
         <KeyRound size={48} />
         <ShieldCheck size={25} />
       </div>
-      <Badge tone="green">Acesso protegido</Badge>
-      <h2>
-        Os acessos certos.
-        <br />
-        Com a proteção que precisam.
-      </h2>
+      <h2>Cofre de credenciais</h2>
       <p>
         As credenciais dos computadores e serviços ficam no cofre autorizado da
         equipe. Suas permissões de acesso são verificadas pelo próprio cofre.
@@ -3003,7 +2961,7 @@ export default function Central() {
           <div className="section-head">
             <div>
               <h2>Conexões</h2>
-              <p>A base da nossa Central.</p>
+              <p>Status das integrações.</p>
             </div>
             <ShieldCheck size={21} />
           </div>
@@ -3701,10 +3659,9 @@ export default function Central() {
             src="/assets/maranata-kids.png"
             alt="Maranata Kids Campo Grande"
           />
-          <h1>Bem-vindo à Central T.I.</h1>
+          <h1>Entrar na Central T.I.</h1>
           <p>
-            Entre com o e-mail cadastrado na equipe para cuidar dos detalhes com
-            a gente.
+            Use o e-mail cadastrado na equipe para receber o código de acesso.
           </p>
           <form
             className="form-body"
@@ -3793,7 +3750,7 @@ export default function Central() {
       <main className="loading">
         <img src="/assets/maranata-kids.png" alt="Maranata Kids Campo Grande" />
         <Loader2 size={24} className="spin" />
-        <p>Preparando a nossa Central…</p>
+        <p>Carregando…</p>
       </main>
     );
   if (publicView)
@@ -3811,17 +3768,9 @@ export default function Central() {
           </span>
         </header>
         <section className="public-intro">
-          <span className="eyebrow orange-text">
-            A GENTE CUIDA DOS DETALHES
-          </span>
-          <h1>
-            Uma mãozinha
-            <br />
-            para a sua aula.
-          </h1>
+          <h1>Solicitação ao T.I.</h1>
           <p>
-            Conte o que você precisa. Nossa equipe de T.I. está aqui para ajudar
-            a preparar um domingo especial.
+            Informe a classe, os materiais ou impressões, as quantidades e a data necessária.
           </p>
           <div>
             <Printer size={21} /> Impressões <span /> <FolderOpen size={21} />{" "}
@@ -3858,7 +3807,7 @@ export default function Central() {
           )}
         </section>
         <footer className="public-footer">
-          Maranata Kids Campo Grande · Feito para servir com cuidado.
+          Central T.I. · Maranata Kids Campo Grande
         </footer>
         {toast && (
           <div className="toast" role="status">
@@ -3907,7 +3856,7 @@ export default function Central() {
             <span>
               Central <b>T.I.</b>
             </span>
-            <small>BASTIDORES QUE FAZEM A DIFERENÇA</small>
+            <small>MARANATA KIDS CAMPO GRANDE</small>
           </div>
         </div>
         <nav aria-label="Menu principal">
@@ -3935,14 +3884,6 @@ export default function Central() {
             ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-purpose">
-            <HeartHandshake size={22} />
-            <span>
-              Servir nos detalhes.
-              <br />
-              <b>Fazer a diferença.</b>
-            </span>
-          </div>
           <button
             className="sidebar-user"
             onClick={() =>
@@ -3999,22 +3940,8 @@ export default function Central() {
         <main id="main" className="main-content">
           <div className="page-heading">
             <div>
-              {navId === "dashboard" ? (
-                <>
-                  <span className="page-kicker">É BOM TER VOCÊ POR AQUI</span>
-                  <h1>
-                    Olá, {user?.name || "equipe"}{" "}
-                    <span className="wave">✦</span>
-                  </h1>
-                </>
-              ) : (
-                <>
-                  <span className="page-kicker">
-                    CENTRAL T.I. / {nav.find((n) => n.id === navId)?.group}
-                  </span>
-                  <h1>{nav.find((n) => n.id === navId)?.label}</h1>
-                </>
-              )}
+              <span className="page-kicker">CENTRAL T.I.</span>
+              <h1>{nav.find((n) => n.id === navId)?.label}</h1>
               <p>{descriptions[navId]}</p>
             </div>
             {navId === "dashboard" && (
@@ -4051,7 +3978,6 @@ export default function Central() {
             Central T.I. <span className="footer-cross">✦</span> Maranata Kids
             Campo Grande
           </span>
-          <small>Feito para servir. Com cuidado em cada detalhe.</small>
         </footer>
       </div>
       {modal?.kind === "profile" ? (

@@ -3198,3 +3198,15 @@ tbody tr:hover {
 .request-filters .text-button {
   font-size: 9px;
 }
+
+.check-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px 24px;
+  margin-bottom: 23px;
+}
+.check-shortcut h2 { margin: 0 0 6px; font-size: 17px; }
+.check-shortcut p { margin: 0; color: var(--muted); font-size: 12px; }

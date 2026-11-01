@@ -38,7 +38,7 @@ import {
   MoreHorizontal,
   RefreshCw,
   ExternalLink,
-  Menu,
+  ChevronDown,
   LogOut,
   ShieldCheck,
   Mail,
@@ -305,7 +305,7 @@ export default function Central() {
     [mode, setMode] = useState<"preview" | "live">("preview"),
     [connected, setConnected] = useState(false),
     [navId, setNav] = useState<NavId>("dashboard"),
-    [mobile, setMobile] = useState(false),
+    [managementOpen, setManagementOpen] = useState(false),
     [toast, setToast] = useState(""),
     [modal, setModal] = useState<{ kind: string; row?: Row } | null>(null),
     [search, setSearch] = useState(""),
@@ -333,6 +333,25 @@ export default function Central() {
     [loginError, setLoginError] = useState(""),
     [protocol, setProtocol] = useState(""),
     [pchMember, setPchMember] = useState("m0");
+  const managementRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!managementOpen) return;
+    const closeOutside = (event: MouseEvent) => {
+      if (!managementRef.current?.contains(event.target as Node)) setManagementOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setManagementOpen(false);
+        managementRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+      }
+    };
+    document.addEventListener("click", closeOutside);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("click", closeOutside);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [managementOpen]);
   const user =
     data.members.find((m) => m.id === currentUser) || data.members[0];
   const isAdmin =
@@ -480,7 +499,7 @@ export default function Central() {
     setNav(id);
     setSearch("");
     setFilter("Todos");
-    setMobile(false);
+    setManagementOpen(false);
     setView("grid");
   }
   async function commit(collection: Collection, row: Row) {
@@ -3889,110 +3908,97 @@ export default function Central() {
       <a href="#main" className="skip-link">
         Pular para o conteúdo
       </a>
-      {mobile && (
-        <div className="sidebar-overlay" onClick={() => setMobile(false)} />
-      )}
-      <aside className={"sidebar " + (mobile ? "open" : "")}>
-        <div className="brand">
-          <button
-            aria-label="Ir para a visão geral"
-            onClick={() => go("dashboard")}
-          >
-            <img
-              src="/assets/maranata-kids.png"
-              alt="Maranata Kids Campo Grande"
-            />
-          </button>
-          <div className="brand-divider" />
-          <div className="brand-name">
-            <span>
-              Central <b>T.I.</b>
+      <header className="kids-header">
+        <div className="kids-header-inner">
+          <button className="kids-brand" aria-label="Ir para a visão geral" onClick={() => go("dashboard")}>
+            <span className="kids-logo">
+              <img src="/assets/maranata-kids.png" alt="Maranata Kids Campo Grande" />
             </span>
-            <small>MARANATA KIDS CAMPO GRANDE</small>
-          </div>
-        </div>
-        <nav aria-label="Menu principal">
-          {nav
-            .filter((n) => n.id !== "settings" || isAdmin)
-            .map((n, i, arr) => (
-              <div key={n.id}>
-                {(i === 0 || arr[i - 1].group !== n.group) && (
-                  <div className="nav-group">{n.group}</div>
-                )}
-                <button
-                  className={"nav-item " + (navId === n.id ? "active" : "")}
-                  onClick={() => go(n.id)}
-                >
-                  <n.icon size={18} strokeWidth={1.75} />
-                  <span>{n.label}</span>
-                  {n.id === "requests" && openRequests.length > 0 && (
-                    <span className="nav-count">{openRequests.length}</span>
-                  )}
-                  {n.id === "notices" && unread > 0 && (
-                    <span className="unread-dot" />
-                  )}
-                </button>
-              </div>
-            ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <button
-            className="sidebar-user"
-            onClick={() =>
-              mode === "preview"
-                ? formModal("profile")
-                : fetch("/api/auth/logout", { method: "POST" }).then(() =>
-                    window.location.reload(),
-                  )
-            }
-          >
-            <Avatar name={user?.name || "Integrante"} />
-            <span>
-              <b>{user?.name || "Integrante"}</b>
-              <small>{isAdmin ? "Administrador" : "Equipe T.I."}</small>
+            <span className="kids-brand-text">
+              <span>Central <b>T.I.</b></span>
+              <small>Maranata Kids · Campo Grande</small>
             </span>
-            {mode === "preview" ? (
-              <MoreHorizontal size={18} />
-            ) : (
-              <LogOut size={17} />
-            )}
           </button>
-        </div>
-      </aside>
-      <div className="main-shell">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button
-              className="icon-button menu-toggle"
-              aria-label="Abrir menu"
-              onClick={() => setMobile(!mobile)}
-            >
-              <Menu size={23} />
-            </button>
-            <span>Central T.I.</span>
-            <ChevronRight size={14} />
-            <b>{nav.find((n) => n.id === navId)?.label}</b>
-          </div>
-          <div className="topbar-actions">
-            <span className="today">
-              <CalendarDays size={15} />
-              {fmt(today, { day: "2-digit", month: "long", year: "numeric" })}
+          <div className="kids-header-actions">
+            <span className="kids-date">
+              <CalendarDays size={17} />
+              {fmt(today, { day: "2-digit", month: "long" })}
             </span>
             <button
-              className="notification-button icon-button"
+              className="kids-notification"
               aria-label={"Notificações: " + unread + " não lidas"}
               onClick={() => go("notices")}
             >
-              <Bell size={20} />
-              {unread > 0 && <i />}
+              <Bell size={21} />
+              {unread > 0 && <span>{unread}</span>}
             </button>
-            <Avatar name={user?.name || "Integrante"} small />
+            <button
+              className="kids-user"
+              aria-label={mode === "preview" ? "Trocar perfil de teste" : "Sair da Central"}
+              onClick={() =>
+                mode === "preview"
+                  ? formModal("profile")
+                  : fetch("/api/auth/logout", { method: "POST" }).then(() => window.location.reload())
+              }
+            >
+              <Avatar name={user?.name || "Integrante"} small />
+              <span>
+                <b>{user?.name || "Integrante"}</b>
+                <small>{isAdmin ? "Administrador" : "Equipe T.I."}</small>
+              </span>
+              {mode === "preview" ? <ChevronDown size={15} /> : <LogOut size={17} />}
+            </button>
           </div>
-        </header>
+        </div>
+      </header>
+      <div className="kids-navigation">
+        <div className="kids-navigation-inner">
+          <nav className="kids-primary-nav" aria-label="Menu principal">
+            {nav.filter((n) => n.group !== "GESTÃO").map((n) => (
+              <button
+                key={n.id}
+                className={"kids-nav-item " + (navId === n.id ? "active" : "")}
+                aria-current={navId === n.id ? "page" : undefined}
+                onClick={() => go(n.id)}
+              >
+                <n.icon size={18} strokeWidth={2} />
+                <span>{n.id === "calendar" ? "Calendário" : n.label}</span>
+                {n.id === "requests" && openRequests.length > 0 && <span className="kids-nav-count">{openRequests.length}</span>}
+              </button>
+            ))}
+          </nav>
+          <div className="kids-management" ref={managementRef}>
+            <button
+              className={"kids-nav-item management-trigger " + (nav.find((n) => n.id === navId)?.group === "GESTÃO" ? "active" : "")}
+              aria-expanded={managementOpen}
+              aria-controls="management-navigation"
+              onClick={() => setManagementOpen(!managementOpen)}
+            >
+              <Settings size={18} /> Gestão <ChevronDown size={14} />
+            </button>
+            {managementOpen && (
+              <nav className="kids-management-menu" id="management-navigation" aria-label="Gestão">
+                {nav.filter((n) => n.group === "GESTÃO" && (n.id !== "settings" || isAdmin)).map((n) => (
+                  <button
+                    key={n.id}
+                    className={navId === n.id ? "active" : ""}
+                    aria-current={navId === n.id ? "page" : undefined}
+                    onClick={() => go(n.id)}
+                  >
+                    <n.icon size={18} /> {n.label}
+                    {n.id === "notices" && unread > 0 && <span className="kids-nav-count">{unread}</span>}
+                  </button>
+                ))}
+              </nav>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className="main-shell">
         <main id="main" className="main-content">
           <div className="page-heading">
             <div>
-              <span className="page-kicker">CENTRAL T.I.</span>
+              <span className="page-kicker"><span /> CENTRAL T.I.</span>
               <h1>{nav.find((n) => n.id === navId)?.label}</h1>
               <p>{descriptions[navId]}</p>
             </div>

@@ -867,7 +867,7 @@ export default function Central() {
           notes: formValue(f, "notes"),
           files: attached,
           status: "Pendente",
-          priority: "Normal",
+          priority: formValue(f, "priority") || "Normal",
           createdAt: new Date().toISOString(),
           website: formValue(f, "website"),
           turnstileToken: formValue(f, "cf-turnstile-response"),
@@ -954,9 +954,18 @@ export default function Central() {
           </select>
         </Field>
       </div>
-      <Field label="Data necessária">
-        <input name="date" type="date" required min={today} />
-      </Field>
+      <div className="form-grid">
+        <Field label="Data necessária">
+          <input name="date" type="date" required min={today} />
+        </Field>
+        <Field label="Prioridade">
+          <select name="priority" defaultValue="Normal" required>
+            <option>Normal</option>
+            <option>Alta</option>
+            <option>Urgente</option>
+          </select>
+        </Field>
+      </div>
       <Field
         label="Arquivos"
         hint="PDF, DOCX ou imagens. Até 4 arquivos, somando 3 MB."
@@ -1818,6 +1827,7 @@ export default function Central() {
           <option value="Todas">Todas as prioridades</option>
           <option>Normal</option>
           <option>Alta</option>
+          <option>Urgente</option>
         </select>
         <button
           className="text-button"
@@ -3415,6 +3425,7 @@ export default function Central() {
               >
                 <option>Normal</option>
                 <option>Alta</option>
+                <option>Urgente</option>
               </select>
             </Field>
             <h3>Arquivos anexados</h3>

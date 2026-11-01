@@ -356,6 +356,12 @@ function bootstrap(member) {
   data.events = calendarEvents();
   return { member, data };
 }
+function requestPriority(value) {
+  const priority = value == null || value === "" ? "Normal" : value;
+  if (!["Normal", "Alta", "Urgente"].includes(priority))
+    fail("Prioridade inválida.");
+  return priority;
+}
 function createRequest(record, member) {
   if (record.website) fail("Envio recusado.");
   const classes = rows("classes");
@@ -370,7 +376,7 @@ function createRequest(record, member) {
     date: text(record.date, 10),
     notes: text(record.notes || "", 3000),
     status: "Pendente",
-    priority: "Normal",
+    priority: requestPriority(record.priority),
     createdAt: new Date().toISOString(),
   };
   if (
@@ -537,7 +543,7 @@ function upsert(key, input, member) {
       !["Pendente", "Em preparação", "Concluída", "Cancelada"].includes(status)
     )
       fail("Status inválido.");
-    const priority = input.priority === "Alta" ? "Alta" : "Normal";
+    const priority = requestPriority(input.priority ?? old.priority);
     row = { ...old, status, priority };
   } else if (key === "purchases") {
     if (old && member.role !== "Administrador" && old.authorId !== member.id)

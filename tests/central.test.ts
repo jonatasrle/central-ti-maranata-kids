@@ -252,3 +252,30 @@ test("publicação rejeita membros sem disponibilidade", () => {
     /disponíveis/,
   );
 });
+
+test("solicitação salva a prioridade escolhida e usa Normal quando omitida", () => {
+  for (const priority of [undefined, "Normal", "Alta", "Urgente"]) {
+    const { context, tables } = backend();
+    tables.classes.push({ id: "classe", active: true });
+    context.createRequest({
+      teacher: "Professor", title: "Atividade", classId: "classe", copies: 1,
+      color: "P&B", paper: "A4 comum", date: "2026-11-01", priority,
+    }, tables.members[0]);
+    assert.equal(tables.requests[0].priority, priority ?? "Normal");
+  }
+});
+test("alterar o status preserva Urgente e permite mudar para Alta", () => {
+  const { context, tables } = backend();
+  tables.requests.push({ id: "req", priority: "Urgente", status: "Pendente" });
+  context.upsert("requests", { id: "req", status: "Em preparação" }, tables.members[0]);
+  assert.equal(tables.requests[0].priority, "Urgente");
+  context.upsert("requests", { id: "req", status: "Em preparação", priority: "Alta" }, tables.members[0]);
+  assert.equal(tables.requests[0].priority, "Alta");
+});
+test("o backend recusa prioridades fora das três opções", () => {
+  const { context, tables } = backend();
+  assert.throws(() => context.createRequest({ teacher: "Professor", title: "Atividade", classId: "classe", copies: 1, color: "P&B", paper: "A4 comum", date: "2026-11-01", priority: "Outra" }, tables.members[0]), /Prioridade inválida/);
+  tables.requests.push({ id: "req", priority: "Normal", status: "Pendente" });
+  assert.throws(() => context.upsert("requests", { id: "req", status: "Pendente", priority: "Outra" }, tables.members[0]), /Prioridade inválida/);
+  assert.equal(tables.requests[0].priority, "Normal");
+});

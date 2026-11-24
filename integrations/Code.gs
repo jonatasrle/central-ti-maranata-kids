@@ -20,7 +20,8 @@ const TABLES = {
   attachments: "Arquivos",
   outbox: "FilaEmail",
   sessions: "Sessoes",
-  codes: "Codigos",
+  credentials: "AcessosUsuarios",
+  loginAttempts: "TentativasLogin",
 };
 const EQUIPMENT = [
   "Impressora Laser Samsung",
@@ -142,6 +143,8 @@ function memberFor(session) {
     (m) => m.id === record.memberId && m.active,
   );
   if (!member) fail("Acesso não autorizado.", 403);
+  const credential = rows("credentials").find((c) => c.id === member.id);
+  if (!credential || record.authRevision !== credential.revision) fail("Entre novamente para continuar.", 401);
   return member;
 }
 function log(member, action, recordId) {
@@ -188,6 +191,7 @@ function initializeCentral() {
       role: "Administrador",
       active: true,
     });
+  initializeAdminAccess();
   if (!rows("settings").length)
     put("settings", {
       id: "main",
@@ -228,8 +232,8 @@ function doPost(event) {
     const action = body.action,
       p = body.payload || {};
     let result;
-    if (action === "loginStart") result = loginStart(p);
-    else if (action === "loginVerify") result = loginVerify(p);
+    if (action === "passwordLoginPrepare") result = passwordLoginPrepare(p);
+    else if (action === "passwordLoginFinish") result = passwordLoginFinish(p);
     else if (action === "publicInfo")
       result = { classes: rows("classes").filter((c) => c.active) };
     else if (action === "publicRequest") {
@@ -238,6 +242,7 @@ function doPost(event) {
     } else {
       const member = memberFor(body.session);
       if (action === "bootstrap") result = bootstrap(member);
+      else if (action === "credentialGet") result = credentialGet(p.memberId, member);
       else if (action === "upsert")
         result = upsert(body.collection, body.record, member);
       else if (action === "delete")
@@ -259,63 +264,62 @@ function doPost(event) {
     if (lock.hasLock()) lock.releaseLock();
   }
 }
-function loginStart(p) {
-  const email = text(p.email, 180).toLowerCase();
-  rate("login-ip-" + (p.requestKey || "shared"), 15, 900);
-  rate("login-" + email, 1, 60);
-  const member = rows("members").find((m) => m.email === email && m.active);
-  if (member) {
-    const id = sha(email),
-      old = rows("codes").find((c) => c.id === id);
-    if (old && old.issuedAt > Date.now() - 60000) return { ok: true };
-    const entropy = Utilities.getUuid() + Utilities.getUuid(),
-      code = String(parseInt(sha(entropy).slice(0, 12), 16) % 1000000).padStart(
-        6,
-        "0",
-      );
-    put("codes", {
-      id,
-      memberId: member.id,
-      hash: sha(code + need("CENTRAL_SCRIPT_SECRET")),
-      expires: Date.now() + 600000,
-      issuedAt: Date.now(),
-      attempts: 0,
-    });
-    MailApp.sendEmail({
-      to: email,
-      subject: "Seu código de acesso · Central T.I.",
-      body:
-        "Seu código para entrar na Central T.I. Maranata Kids é: " +
-        code +
-        "\n\nEle vale por 10 minutos. Se você não solicitou este acesso, ignore esta mensagem.",
-    });
-  }
-  return { ok: true };
+function normalizedUsername(value) {
+  const username = text(value || "", 40).toLowerCase().trim();
+  if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(username)) fail("Use um usuário de 3 a 40 caracteres: letras sem acentos, números, ponto, hífen ou sublinhado.");
+  return username;
 }
-function loginVerify(p) {
-  const email = text(p.email, 180).toLowerCase(),
-    code = text(p.code, 6),
-    id = sha(email);
-  rate("verify-" + email, 12, 900);
-  const stored = rows("codes").find((c) => c.id === id);
-  if (!stored || stored.expires < Date.now() || stored.attempts >= 5)
-    fail("Código inválido ou expirado.", 401);
-  stored.attempts++;
-  put("codes", stored);
-  if (!safeEqual(stored.hash, sha(code + need("CENTRAL_SCRIPT_SECRET"))))
-    fail("Código inválido ou expirado.", 401);
-  const member = rows("members").find(
-    (m) => m.id === stored.memberId && m.active,
-  );
-  if (!member) fail("Acesso não autorizado.", 403);
-  removeRow("codes", id);
+function validPasswordCiphertext(value) {
+  return typeof value === "string" && value.length <= 800 && /^v1\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{22}$/.test(value);
+}
+function initializeAdminAccess() {
+  const owner = need("ADMIN_EMAIL").toLowerCase().trim();
+  const member = rows("members").find((m) => m.email === owner && m.role === "Administrador" && m.active);
+  if (!member) fail("Cadastre um administrador ativo com o ADMIN_EMAIL.");
+  if (rows("credentials").some((c) => c.id === member.id) && member.username) return;
+  const username = normalizedUsername(need("ADMIN_USERNAME"));
+  if (rows("members").some((m) => m.id !== member.id && m.username === username)) fail("Usuário já cadastrado.");
+  const passwordCiphertext = need("ADMIN_PASSWORD_ENCRYPTED");
+  if (!validPasswordCiphertext(passwordCiphertext)) fail("Configure a senha inicial do administrador com o assistente auth:setup.");
+  put("members", { ...member, username });
+  put("credentials", { id: member.id, passwordCiphertext, revision: uuid() });
+}
+function passwordLoginPrepare(p) {
+  const username = normalizedUsername(p.username);
+  rate("login-ip-" + (p.requestKey || "shared"), 60, 900);
+  rate("login-user-" + username, 10, 900);
+  const member = rows("members").find((m) => m.username === username && m.active);
+  const credential = member && rows("credentials").find((c) => c.id === member.id);
+  const ticket = uuid() + uuid();
+  // Tickets are single-use, bound to the request source and credential revision.
+  const now = Date.now();
+  rows("loginAttempts").filter((a) => a.expires < now).forEach((a) => removeRow("loginAttempts", a.id));
+  put("loginAttempts", { id: sha(ticket), memberId: member ? member.id : "", username,
+    requestKey: p.requestKey || "shared", revision: credential ? credential.revision : "", expires: now + 120000 });
+  return { ticket, passwordCiphertext: credential ? credential.passwordCiphertext : null };
+}
+function passwordLoginFinish(p) {
+  const id = sha(text(p.ticket, 200));
+  const attempt = rows("loginAttempts").find((a) => a.id === id);
+  if (!attempt || attempt.expires < Date.now() || attempt.requestKey !== (p.requestKey || "shared")) fail("Usuário ou senha inválidos.", 401);
+  removeRow("loginAttempts", id);
+  const member = rows("members").find((m) => m.id === attempt.memberId && m.active && m.username === attempt.username);
+  const credential = member && rows("credentials").find((c) => c.id === member.id);
+  if (p.verified !== true || !member || !credential || credential.revision !== attempt.revision) fail("Usuário ou senha inválidos.", 401);
   const token = uuid() + uuid();
-  put("sessions", {
-    id: sha(token),
-    memberId: member.id,
-    expires: Date.now() + 8 * 60 * 60 * 1000,
-  });
+  put("sessions", { id: sha(token), memberId: member.id, authRevision: credential.revision, expires: Date.now() + 8 * 60 * 60 * 1000 });
   return { token };
+}
+function credentialGet(memberId, member) {
+  admin(member);
+  const credential = rows("credentials").find((c) => c.id === text(memberId, 150));
+  if (!credential) fail("Este integrante ainda não tem senha cadastrada.", 404);
+  log(member, "Consulta de senha de integrante", memberId);
+  return { passwordCiphertext: credential.passwordCiphertext };
+}
+function visibleMember(member) {
+  return { id: member.id, name: member.name, email: member.email, username: member.username || "",
+    role: member.role, active: member.active, hasPassword: rows("credentials").some((c) => c.id === member.id) };
 }
 function bootstrap(member) {
   const data = {};
@@ -335,13 +339,7 @@ function bootstrap(member) {
   ].forEach((key) => {
     data[key] = rows(key);
   });
-  data.members = data.members.map((m) => ({
-    id: m.id,
-    name: m.name,
-    email: m.email,
-    role: m.role,
-    active: m.active,
-  }));
+  data.members = data.members.map(visibleMember);
   if (member.role !== "Administrador") {
     data.audit = [];
     data.checks = data.checks.filter(
@@ -355,7 +353,7 @@ function bootstrap(member) {
   }));
   data.files = MATERIALS_LIBRARY_ENABLED ? listMaterials() : [];
   data.events = calendarEvents();
-  return { member, data };
+  return { member: visibleMember(member), data };
 }
 function requestPriority(value) {
   const priority = value == null || value === "" ? "Normal" : value;
@@ -404,6 +402,8 @@ function upsert(key, input, member) {
       ? rows(key).find((x) => x.id === id)
       : null;
   let row;
+  let credentialToSave = null;
+  let revokeSessions = false;
   if (
     ["members", "classes", "inventory", "schedules", "settings"].includes(key)
   )
@@ -413,6 +413,7 @@ function upsert(key, input, member) {
       id,
       name: text(input.name, 120),
       email: text(input.email, 180).toLowerCase(),
+      username: normalizedUsername(input.username || (old && old.username)),
       role: text(input.role, 30),
       active: !!input.active,
     };
@@ -424,6 +425,7 @@ function upsert(key, input, member) {
       fail("Confira o cadastro do integrante.");
     if (rows(key).some((m) => m.id !== id && m.email === row.email))
       fail("E-mail já cadastrado.");
+    if (rows(key).some((m) => m.id !== id && m.username === row.username)) fail("Usuário já cadastrado.");
     if (
       old &&
       old.role === "Administrador" &&
@@ -433,6 +435,13 @@ function upsert(key, input, member) {
         1
     )
       fail("Mantenha pelo menos um administrador ativo.");
+    const existingCredential = rows("credentials").find((c) => c.id === id);
+    if (input.passwordCiphertext) {
+      if (!validPasswordCiphertext(input.passwordCiphertext)) fail("Credencial inválida.");
+      credentialToSave = { id, passwordCiphertext: input.passwordCiphertext, revision: uuid() };
+    } else if (!existingCredential && !old) fail("Defina uma senha para o novo integrante.");
+    revokeSessions = !!credentialToSave || !!(old && (old.username !== row.username || old.role !== row.role || old.active !== row.active));
+
   } else if (key === "classes") {
     row = { id, name: text(input.name, 120), active: !!input.active };
     if (!row.name) fail("Informe o nome da classe.");
@@ -606,8 +615,10 @@ function upsert(key, input, member) {
   } else if (key === "files") return saveMaterial(input, member);
   else fail("Operação não autorizada.", 403);
   put(key, row);
+  if (credentialToSave) put("credentials", credentialToSave);
+  if (key === "members" && revokeSessions) rows("sessions").filter((s) => s.memberId === id).forEach((s) => removeRow("sessions", s.id));
   log(member, "Atualização: " + TABLES[key], row.id);
-  return { ok: true };
+  return { ok: true, reauthenticate: key === "members" && revokeSessions && member.id === id };
 }
 function saveCheck(input, member) {
   const date = text(input.date, 10),
@@ -1069,7 +1080,7 @@ function backupCentral() {
   try {
     const data = { createdAt: new Date().toISOString(), version: 1 };
     Object.keys(TABLES)
-      .filter((key) => !["sessions", "codes"].includes(key))
+      .filter((key) => !["sessions", "loginAttempts"].includes(key))
       .forEach((key) => (data[key] = rows(key)));
     DriveApp.getFolderById(folderId).createFile(
       "Central-TI-" + nowDate() + ".json",
@@ -1077,7 +1088,7 @@ function backupCentral() {
       MimeType.PLAIN_TEXT,
     );
     // Expired authentication records are not retained indefinitely.
-    ["sessions", "codes"].forEach((key) =>
+    ["sessions", "loginAttempts"].forEach((key) =>
       rows(key)
         .filter((r) => r.expires < Date.now())
         .forEach((r) => removeRow(key, r.id)),

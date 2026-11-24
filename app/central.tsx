@@ -59,6 +59,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Antibot from "./antibot";
+import LoginForm from "./login-form";
 import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import {
   initialState,
@@ -329,11 +330,12 @@ export default function Central() {
     [dateFilter, setDateFilter] = useState(""),
     [priorityFilter, setPriorityFilter] = useState("Todas"),
     [login, setLogin] = useState(false),
-    [loginSent, setLoginSent] = useState(false),
-    [loginEmail, setLoginEmail] = useState(""),
     [loginError, setLoginError] = useState(""),
     [protocol, setProtocol] = useState(""),
     [pchMember, setPchMember] = useState("m0");
+  const previewPasswords = useRef(new Map<string, string>());
+  const [revealedPassword, setRevealedPassword] = useState("");
+  useEffect(() => { if (modal?.kind !== "member") setRevealedPassword(""); }, [modal?.kind]);
   const managementRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!managementOpen) return;
@@ -507,9 +509,19 @@ export default function Central() {
   async function commit(collection: Collection, row: Row) {
     try {
       if (mode === "live") {
-        await call("upsert", undefined, collection, row);
+        const result = await call("upsert", undefined, collection, row);
+        if (result.reauthenticate) {
+          setLoginError("Acesso atualizado. Entre novamente com o usuário e a senha atuais.");
+          setLogin(true);
+          return true;
+        }
         await reload();
       } else {
+        if (collection === "members") {
+          if (typeof row.password === "string" && row.password) previewPasswords.current.set(row.id, row.password);
+          const { password: _password, passwordCiphertext: _ciphertext, ...safeRow } = row;
+          row = { ...safeRow, hasPassword: previewPasswords.current.has(row.id) || !!safeRow.hasPassword };
+        }
         setData((d) => {
           let notices = d.notices;
           if (collection === "checks" && (row.issues || []).length) {
@@ -751,7 +763,12 @@ export default function Central() {
     if (!row.url) setTimeout(() => URL.revokeObjectURL(a.href), 500);
   }
   const formValue = (f: FormData, k: string) => String(f.get(k) || "").trim();
+  function closeModal() {
+    setRevealedPassword("");
+    setModal(null);
+  }
   function formModal(kind: string, row?: Row) {
+    setRevealedPassword("");
     setModal({ kind, row });
   }
   async function saveForm(e: FormEvent<HTMLFormElement>) {
@@ -791,6 +808,8 @@ export default function Central() {
           ...result,
           name: formValue(f, "name"),
           email: formValue(f, "email").toLowerCase(),
+          username: formValue(f, "username").toLowerCase(),
+          password: String(f.get("password") || ""),
           role: formValue(f, "role"),
           active: f.get("active") === "on",
         };
@@ -800,6 +819,9 @@ export default function Central() {
           )
         )
           throw new Error("Este e-mail já está cadastrado.");
+        if (!/^[a-z0-9][a-z0-9._-]{2,39}$/.test(result.username)) throw new Error("Informe um usuário válido de 3 a 40 caracteres.");
+        if (data.members.some((m) => m.id !== result.id && m.username === result.username)) throw new Error("Este usuário já está cadastrado.");
+        if (result.password && (result.password.length < 8 || result.password.length > 128)) throw new Error("A senha deve ter entre 8 e 128 caracteres.");
         collection = "members";
       }
       if (kind === "notice") {
@@ -2698,7 +2720,7 @@ export default function Central() {
       <div className="member-grid">
         {data.members
           .filter((m) =>
-            (m.name + " " + m.email)
+            (m.name + " " + m.email + " " + (m.username || ""))
               .toLowerCase()
               .includes(search.toLowerCase()),
           )
@@ -2712,6 +2734,7 @@ export default function Central() {
               </div>
               <h3>{m.name}</h3>
               <p>{m.email || "E-mail ainda não informado"}</p>
+              <p className="member-username">Usuário: <b>{m.username || "Não configurado"}</b></p>
               <span className="role-label">{m.role}</span>
               <div className="member-bottom">
                 <button
@@ -3188,7 +3211,7 @@ export default function Central() {
   const renderModal = () => {
     if (!modal) return null;
     const r = modal.row;
-    const close = () => setModal(null);
+    const close = () => closeModal();
     const titles: Record<string, string> = {
       request: "Nova solicitação",
       inventory: r ? "Editar item" : "Novo item",
@@ -3293,7 +3316,7 @@ export default function Central() {
                     maxLength={120}
                   />
                 </Field>
-                <Field label="E-mail">
+                <Field label="E-mail para avisos">
                   <input
                     name="email"
                     type="email"
@@ -3301,6 +3324,38 @@ export default function Central() {
                     defaultValue={r?.email}
                   />
                 </Field>
+                <Field label="Usuário" hint="3 a 40 caracteres: letras sem acentos, números, ponto, hífen ou sublinhado.">
+                  <input name="username" required minLength={3} maxLength={40} autoComplete="off" autoCapitalize="none" spellCheck={false} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" defaultValue={r?.username || ""} />
+                </Field>
+                <Field label={r ? "Nova senha" : "Senha"} hint={mode === "preview" ? "Use uma senha fictícia. Na prévia, ela fica apenas nesta sessão e não é salva no navegador." : r ? "Deixe em branco para manter a senha atual. Mínimo de 8 caracteres." : "Mínimo de 8 caracteres."}>
+                  <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required={!r || (mode === "live" && !r.hasPassword)} />
+                </Field>
+                {r && isAdmin && (
+                  <div className="credential-consult">
+                    <button type="button" className="btn subtle" disabled={busy || (mode === "live" && !r.hasPassword)} onClick={async () => {
+                      setBusy(true);
+                      try {
+                        if (mode === "preview") {
+                          const password = previewPasswords.current.get(r.id);
+                          if (!password) throw new Error("Não há senha de teste nesta sessão. Cadastre uma senha fictícia e salve primeiro.");
+                          setRevealedPassword(password);
+                        } else {
+                          const response = await fetch("/api/auth/credentials", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ memberId: r.id }) });
+                          const result = await response.json();
+                          if (!response.ok || result.error) throw new Error(result.error || "Não foi possível consultar a senha.");
+                          setRevealedPassword(result.password);
+                        }
+                      } catch (err) { message((err as Error).message); }
+                      finally { setBusy(false); }
+                    }}><KeyRound size={16} /> Consultar senha atual</button>
+                    {revealedPassword && (
+                      <Field label="Senha cadastrada">
+                        <input type="text" value={revealedPassword} readOnly autoComplete="off" />
+                        <button type="button" className="text-button" onClick={() => setRevealedPassword("")}>Ocultar senha</button>
+                      </Field>
+                    )}
+                  </div>
+                )}
                 <Field label="Permissão">
                   <select name="role" defaultValue={r?.role || "Integrante"}>
                     <option>Integrante</option>
@@ -3741,99 +3796,7 @@ export default function Central() {
     return null;
   };
   if (login && !publicView)
-    return (
-      <main className="login-page">
-        <section className="panel login-card">
-          <img
-            src="/assets/maranata-kids.png"
-            alt="Maranata Kids Campo Grande"
-          />
-          <h1>Entrar na Central T.I.</h1>
-          <p>
-            Use o e-mail cadastrado na equipe para receber o código de acesso.
-          </p>
-          <form
-            className="form-body"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBusy(true);
-              setLoginError("");
-              const f = new FormData(e.currentTarget);
-              try {
-                const res = await fetch(
-                  loginSent ? "/api/auth/verify" : "/api/auth/start",
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      email: loginEmail,
-                      code: String(f.get("code") || ""),
-                    }),
-                  },
-                );
-                const r = await res.json();
-                if (r.error) throw new Error(r.error);
-                if (loginSent) {
-                  await reload();
-                  setLogin(false);
-                } else setLoginSent(true);
-              } catch (err) {
-                setLoginError((err as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <Field label="E-mail da equipe">
-              <input
-                type="email"
-                required
-                value={loginEmail}
-                disabled={loginSent}
-                onChange={(e) => setLoginEmail(e.target.value)}
-              />
-            </Field>
-            {loginSent && (
-              <Field
-                label="Código de acesso"
-                hint="Se o e-mail estiver cadastrado, o código chegará em alguns instantes. Ele vale por 10 minutos."
-              >
-                <input
-                  name="code"
-                  required
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  placeholder="000000"
-                />
-              </Field>
-            )}
-            {loginError && <div className="error-box">{loginError}</div>}
-            <button className="btn primary full" disabled={busy}>
-              {busy ? (
-                <Loader2 className="spin" size={17} />
-              ) : (
-                <Mail size={17} />
-              )}{" "}
-              {loginSent ? "Entrar na Central" : "Receber código por e-mail"}
-            </button>
-            {loginSent && (
-              <button
-                className="text-button"
-                type="button"
-                onClick={() => setLoginSent(false)}
-              >
-                Usar outro e-mail ou solicitar novo código
-              </button>
-            )}
-          </form>
-          <small className="hint">
-            Acesso exclusivo para integrantes autorizados.
-          </small>
-        </section>
-      </main>
-    );
+    return <LoginForm message={loginError} onSuccess={async () => { await reload(); setLogin(false); setLoginError(""); }} />;
   if (!loaded)
     return (
       <main className="loading">

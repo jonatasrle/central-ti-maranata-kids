@@ -1,4 +1,6 @@
 import { configured, googleCall } from "../../../lib/google-bridge";
+import { encryptPassword, validPassword } from "../../../lib/passwords";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const response = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
@@ -66,6 +68,17 @@ export async function POST(request: Request) {
           },
           400,
         );
+    }
+    if (body.action === "upsert" && body.collection === "members") {
+      const record = body.record;
+      if (!record || typeof record !== "object") return response({ error: "Integrante inválido." }, 400);
+      const password = record.password;
+      delete record.password;
+      delete record.passwordCiphertext;
+      if (password !== undefined && password !== "") {
+        if (!validPassword(password)) return response({ error: "A senha deve ter entre 8 e 128 caracteres." }, 400);
+        record.passwordCiphertext = encryptPassword(password);
+      }
     }
     const result = await googleCall(
       body.action,

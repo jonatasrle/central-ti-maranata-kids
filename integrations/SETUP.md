@@ -1,6 +1,6 @@
 # Conectar a conta da secretaria
 
-A Central permanece em prévia até concluir esta configuração. Utilize a conta da secretaria para hospedar o Apps Script e os recursos Google.
+A Central permanece em prévia até concluir esta configuração. Use a conta Google dedicada ao sistema como proprietária do Apps Script, planilha, pastas, backups e envio de avisos. Os integrantes entram com usuário e senha próprios do site e não precisam autenticar uma conta Google.
 
 ## 1. Planilha e pastas
 
@@ -10,13 +10,19 @@ Crie uma planilha privada para a operação e pastas privadas para **Anexos da C
 
 Crie um projeto na conta da secretaria. Copie `Code.gs` e, na exibição do manifesto, `appsscript.json`.
 
+Antes da primeira implantação, execute `npm run auth:setup` em um terminal. Informe o usuário e a senha iniciais do administrador. O assistente fornecerá `CENTRAL_PASSWORD_KEY` para a Vercel e `ADMIN_USERNAME` / `ADMIN_PASSWORD_ENCRYPTED` para o Apps Script. A senha original não é impressa nem salva pelo assistente.
+
+Para uma nova configuração de um sistema já existente, execute o assistente com a chave atual em `CENTRAL_PASSWORD_KEY`; não substitua a chave usada pelas credenciais existentes.
+
 Em Configurações do projeto → Propriedades do script, defina:
 
 | Propriedade               | Valor                                                       |
 | ------------------------- | ----------------------------------------------------------- |
 | `SPREADSHEET_ID`          | Planilha operacional                                        |
 | `CENTRAL_SCRIPT_SECRET`   | Segredo aleatório de pelo menos 32 bytes; o mesmo da Vercel |
-| `ADMIN_EMAIL`             | E-mail do Jônatas, primeiro administrador                   |
+| `ADMIN_EMAIL`             | E-mail do Jônatas para avisos e identificação do primeiro administrador |
+| `ADMIN_USERNAME`          | Usuário inicial fornecido pelo assistente `auth:setup` |
+| `ADMIN_PASSWORD_ENCRYPTED` | Senha inicial criptografada fornecida pelo assistente |
 | `MATERIALS_FOLDER_ID`     | Opcional enquanto pausada; pasta autorizada ao reativar a Biblioteca |
 | `ATTACHMENTS_FOLDER_ID`   | Pasta separada de anexos                                    |
 | `BACKUP_FOLDER_ID`        | Pasta dos backups JSON                                      |
@@ -27,20 +33,21 @@ Em Configurações do projeto → Propriedades do script, defina:
 
 Gere um segredo com `openssl rand -base64 32`; não o salve em arquivos versionados.
 
-Execute **initializeCentral** e autorize os acessos na conta da secretaria. A função cria as abas ausentes, o primeiro administrador, processamento de e-mails a cada cinco minutos e backup semanal. Reexecutar não apaga registros existentes. Confira os acessos Google declarados no manifesto antes de autorizar.
+Execute **initializeCentral** e autorize os acessos na conta da secretaria. A função cria as abas ausentes, o primeiro administrador com seu acesso por usuário/senha, processamento de e-mails a cada cinco minutos e backup semanal. Reexecutar não apaga registros existentes. Confira os acessos Google declarados no manifesto antes de autorizar.
 
 Use **Implantar → Nova implantação → Aplicativo da Web**. Execute como a conta da secretaria e permita acesso a qualquer pessoa. O endpoint continua exigindo o segredo compartilhado em todas as operações; ações internas também exigem sessão e autorização. Essa configuração permite receber pedidos públicos sem uma conta Google do professor.
 
-Copie a URL `/exec`. Ao atualizar o código, publique uma nova versão da implantação.
+Copie a URL `/exec`. Ao atualizar o código, publique uma nova versão da implantação. A aba `AcessosUsuarios` guarda somente senhas criptografadas; ela não é exposta nas respostas normais do site. Reexecutar `initializeCentral` preserva senhas já cadastradas.
 
 ## 3. Vercel
 
-Importe `Zagalu/central-ti-maranata-kids` com preset Next.js e Node.js 22. Se o novo repositório não aparecer, a integração GitHub da Vercel precisa ter acesso a ele.
+O projeto existente na Vercel está conectado a `jonatasrle/central-ti-maranata-kids`, com preset Next.js e Node.js 22. A branch `main` publica automaticamente. A configuração abaixo será feita nesse mesmo projeto.
 
 Configure em Settings → Environment Variables:
 
 - `CENTRAL_SCRIPT_URL`: URL `/exec`.
 - `CENTRAL_SCRIPT_SECRET`: segredo igual ao do Apps Script.
+- `CENTRAL_PASSWORD_KEY`: chave base64 fornecida pelo assistente, como variável protegida do servidor.
 - `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: chave pública de um widget Turnstile para o domínio do site.
 - `TURNSTILE_SECRET_KEY`: chave secreta do mesmo widget, somente no servidor.
 
@@ -48,7 +55,7 @@ Cadastre o domínio no Turnstile. A ação validada é `teacher_request`. O form
 
 ## 4. Primeiro acesso
 
-Solicite um código para `ADMIN_EMAIL`. Cadastre os integrantes e seus e-mails, classes reais, endereço do cofre e e-mail dos alertas. As classes e escalas de exemplo não entram na planilha. Peça as disponibilidades e publique a escala. Links e QR Codes por classe ficam em Configurações.
+Entre com `ADMIN_USERNAME` e a senha definida no assistente. Cadastre os integrantes, seus usuários, senhas e e-mails para avisos, classes reais, endereço do cofre e e-mail dos alertas. As classes e escalas de exemplo não entram na planilha. Peça as disponibilidades e publique a escala. Links e QR Codes por classe ficam em Configurações.
 
 ## 5. Calendário existente
 
@@ -58,7 +65,7 @@ A comparação ignora maiúsculas/minúsculas. Use células de data ou textos `A
 
 ## 6. Teste operacional
 
-1. Entre como administrador e como integrante de teste. Verifique as permissões.
+1. Entre com usuário e senha como administrador. Cadastre um integrante com usuário e senha próprios; confirme o login dele, a consulta da senha pelo administrador e a recusa dessa consulta para um integrante comum.
 2. Envie um pedido público com anexo e confirme protocolo e registro.
 3. Confirme que a Biblioteca não aparece e que anexos de pedidos e Checks continuam acessíveis apenas a integrantes autorizados. Ao reativar Materiais, teste também a restrição à pasta autorizada.
 4. Envie um Check de teste como administrador, com defeito e falha de internet. Deve haver um alerta consolidado e uma entrada na fila de e-mails.
@@ -69,6 +76,12 @@ Os testes do repositório usam serviços simulados. Login, entrega real de e-mai
 
 ## 7. Recuperação
 
-Antes de restaurar, faça uma cópia da planilha. Cada chave do JSON corresponde à aba em `TABLES`; restaure linhas como `id`, `JSON.stringify(registro)` e data de atualização, primeiro em uma planilha de teste. Valide os vínculos em um projeto Apps Script separado antes de substituir a base operacional. Sessões e códigos de acesso são descartáveis e ficam fora dos backups.
+Antes de restaurar, faça uma cópia da planilha. Cada chave do JSON corresponde à aba em `TABLES`; restaure linhas como `id`, `JSON.stringify(registro)` e data de atualização, primeiro em uma planilha de teste. Valide os vínculos em um projeto Apps Script separado antes de substituir a base operacional. Sessões e tickets de login são descartáveis e ficam fora dos backups. As senhas criptografadas ficam no backup, e a chave da Vercel deve ser guardada separadamente.
 
 O JSON contém IDs/metadados, não os bytes dos arquivos. Mantenha cópias e recuperação das pastas Drive separadamente. O backup semanal só grava se `BACKUP_FOLDER_ID` estiver definido.
+
+## Administração dos acessos
+
+Em **Gestão → Integrantes**, o administrador define usuário e senha e pode usar **Consultar senha atual**. O campo **Nova senha** em branco mantém a senha existente. Alterar senha, usuário, permissão ou situação encerra as sessões anteriores do integrante. Não há botão de esqueci a senha nem envio de códigos de login por e-mail.
+
+Ao migrar de uma implantação antiga com códigos por e-mail, atualize o Apps Script e configure a chave antes de liberar a nova versão do site. O administrador inicial é configurado pelo assistente; os demais integrantes existentes recebem usuário e senha pelo painel. Registros operacionais e a planilha antiga de códigos não são apagados.

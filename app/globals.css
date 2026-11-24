@@ -3454,3 +3454,7 @@ tbody tr:hover {
 @media (max-width: 950px) {
   .app-shell .stats.without-materials .stat:last-child { grid-column: 1 / -1; }
 }
+
+.credential-consult { display: grid; gap: 14px; padding: 15px; background: #e9f2fa; border: 1px solid #bbd1e2; border-radius: 13px; }
+.credential-consult .field { margin-bottom: 0; }
+.member-username { color: #3b5872; }

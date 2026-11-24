@@ -56,14 +56,14 @@ As alterações do backend Google Apps Script continuam exigindo a atualização
 - `app/central.tsx`: interface e fluxos dos módulos.
 - `app/globals.css`: identidade visual e layouts responsivos; azul `#17396f`, laranja `#ff6c2e`, verde e azul claro.
 - `lib/central.ts`: dados de exemplo, domingos e sugestões de escala.
-- `app/api/`: ponte Google, códigos de login, sessão HttpOnly e arquivos protegidos.
+- `app/api/`: ponte Google, login por usuário/senha, sessão HttpOnly e arquivos protegidos.
 - `lib/google-bridge.ts`: comunicação exclusivamente no servidor; nunca expõe o segredo ao navegador.
 - `integrations/Code.gs`: autorização, Sheets, Drive delimitado, fila de e-mails e backups.
 - `tests/central.test.ts`: disponibilidade, autorização, último administrador, duplicidade de Check e alerta consolidado.
 
 A planilha tem uma aba por entidade, com `id`, `dados_json` e `atualizado_em`. Relacionamentos usam IDs estáveis. Arquivos não ficam nas células. `LockService` serializa as escritas e impede dois Checks para o mesmo domingo.
 
-O código de login expira em dez minutos, permite cinco tentativas e é usado uma única vez. A sessão opaca dura oito horas; o cookie é HttpOnly/SameSite e só seu hash fica no Sheets. Cada operação verifica o integrante ativo e suas permissões no servidor. A Coordenação tem acesso de integrante nesta versão; aprovações específicas podem ser detalhadas sem conceder administração.
+O login usa usuário e senha próprios do site, sem login Google e sem recuperação automática de senha. O administrador cadastra, altera e consulta as senhas na área de Integrantes. As senhas são guardadas com criptografia reversível AES-256-GCM na aba privada `AcessosUsuarios`; a chave permanece na Vercel, fora da planilha. A consulta exige permissão administrativa no servidor e fica na auditoria sem registrar a senha. A sessão opaca dura oito horas; o cookie é HttpOnly/SameSite e só o hash do token de sessão fica no Sheets. Alterações de senha, usuário, permissão ou situação revogam as sessões desse integrante. Cada operação verifica o integrante ativo e suas permissões no servidor. A Coordenação tem acesso de integrante nesta versão; aprovações específicas podem ser detalhadas sem conceder administração.
 
 ## Limites e pendências
 
@@ -78,6 +78,17 @@ O código de login expira em dez minutos, permite cinco tentativas e é usado um
 
 Nunca versione segredos nem use prefixo `NEXT_PUBLIC_` para credenciais.
 
+## Contas e senhas
+
+Use `npm run auth:setup` em um terminal para preparar o primeiro administrador. O assistente pede usuário e senha, gera a chave e fornece os valores de configuração sem imprimir a senha original. A configuração completa está em `integrations/SETUP.md`.
+
+A conta Google dedicada ao sistema será proprietária do Apps Script, Sheets, Drive, backups e envio de e-mails. Ela não será usada para autenticar os integrantes. Os e-mails no cadastro servem para avisos.
+
+No modo de prévia, senhas fictícias usadas para testar o cadastro ficam apenas na memória da sessão, sem ir para o armazenamento do navegador. A página de login pode ser consultada em `/entrar`; o acesso real depende da configuração Google e da chave de senhas.
+
+A chave `CENTRAL_PASSWORD_KEY` é necessária para consultar e validar as senhas existentes. Mantenha uma cópia protegida separada dos backups da planilha. Não troque a chave de um sistema em uso sem migrar as credenciais.
+
+
 ## Retomar a Biblioteca de Materiais
 
 O módulo está preservado, com comentários em seus pontos de entrada. Para retomá-lo:
@@ -87,4 +98,3 @@ O módulo está preservado, com comentários em seus pontos de entrada. Para ret
 3. Atualize a implantação do Apps Script e publique o site.
 
 Enquanto a chave estiver desligada, o login não consulta a Biblioteca e sua pasta não é obrigatória. O acesso aos anexos de pedidos e Checks permanece protegido e independente. Nenhum arquivo ou dado existente é apagado.
-

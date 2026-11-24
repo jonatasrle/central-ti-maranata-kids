@@ -4,11 +4,11 @@ A Central permanece em prévia até concluir esta configuração. Use a conta Go
 
 ## 1. Planilha e pastas
 
-Crie uma planilha privada para a operação e pastas privadas para **Anexos da Central** e **Backups**. A Biblioteca de Materiais está pausada e não exige uma pasta agora. Caso seja reativada, use uma pasta de Materiais separada da de Anexos, sem aninhamento. Copie os IDs das URLs e mantenha os recursos privados.
+Na conta dedicada **ti.mkidscg@gmail.com**, a função `prepareCentralInfrastructure` de `Setup.gs` cria uma pasta privada da Central, uma planilha operacional e as pastas **Anexos da Central** e **Backups**. Ela guarda os IDs nas propriedades do script e pode ser reexecutada sem recriar recursos já configurados. A Biblioteca de Materiais está pausada e não exige uma pasta agora. Caso seja reativada, use uma pasta de Materiais separada da de Anexos, sem aninhamento.
 
 ## 2. Apps Script
 
-Crie um projeto na conta da secretaria. Copie `Code.gs` e, na exibição do manifesto, `appsscript.json`.
+O projeto **Central T.I. · Maranata Kids Campo Grande** foi criado na conta dedicada. ID: `1bRQkmc05g-h5FYFHPwVs6zy-fglslx2jGpvCNARywLsBk1dKOdIUf1oC`. Use esse projeto; não crie outro ao retomar a configuração. Copie `Code.gs` e `Setup.gs` (podem ficar juntos no mesmo arquivo) e, na exibição do manifesto, `appsscript.json`. Execute `prepareCentralInfrastructure` para preparar os recursos; depois configure o acesso inicial e execute `initializeCentral`.
 
 Antes da primeira implantação, execute `npm run auth:setup` em um terminal. Informe o usuário e a senha iniciais do administrador. O assistente fornecerá `CENTRAL_PASSWORD_KEY` para a Vercel e `ADMIN_USERNAME` / `ADMIN_PASSWORD_ENCRYPTED` para o Apps Script. A senha original não é impressa nem salva pelo assistente.
 

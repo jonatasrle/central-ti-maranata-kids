@@ -1,7 +1,9 @@
 /** Cria a infraestrutura inicial na conta dedicada, sem apagar recursos existentes. */
 function prepareCentralInfrastructure() {
   const expectedAccount = "ti.mkidscg@gmail.com";
-  if (Session.getEffectiveUser().getEmail().toLowerCase() !== expectedAccount)
+  // A raiz do Meu Drive identifica a conta sem solicitar userinfo.email adicional.
+  const driveOwner = DriveApp.getRootFolder().getOwner();
+  if (!driveOwner || driveOwner.getEmail().toLowerCase() !== expectedAccount)
     throw new Error("Execute na conta dedicada " + expectedAccount + ".");
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
@@ -36,4 +38,12 @@ function prepareCentralInfrastructure() {
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Execute somente durante a conexão inicial; preserva o segredo já configurado. */
+function prepareCentralConnection() {
+  const settings = props();
+  if (!settings.getProperty("CENTRAL_SCRIPT_SECRET"))
+    settings.setProperty("CENTRAL_SCRIPT_SECRET", (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ""));
+  console.log("Segredo de conexão disponível nas propriedades do script. Nenhuma senha de integrante foi criada.");
 }

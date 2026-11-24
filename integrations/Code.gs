@@ -232,7 +232,8 @@ function doPost(event) {
     const action = body.action,
       p = body.payload || {};
     let result;
-    if (action === "passwordLoginPrepare") result = passwordLoginPrepare(p);
+    if (action === "initialAccountSetup") result = initialAccountSetup(p);
+    else if (action === "passwordLoginPrepare") result = passwordLoginPrepare(p);
     else if (action === "passwordLoginFinish") result = passwordLoginFinish(p);
     else if (action === "publicInfo")
       result = { classes: rows("classes").filter((c) => c.active) };
@@ -263,6 +264,24 @@ function doPost(event) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+// Apenas a ponte autenticada pode concluir a primeira configuração. Não reabre após uso.
+function initialAccountSetup(p) {
+  if (props().getProperty("INITIAL_SETUP_COMPLETE")) fail("O primeiro acesso já foi configurado.", 409);
+  const book = SpreadsheetApp.openById(need("SPREADSHEET_ID"));
+  if (book.getSheetByName(TABLES.credentials) && rows("credentials").length)
+    fail("Já existem acessos cadastrados. Use o painel de Integrantes.", 409);
+  if (book.getSheetByName(TABLES.members) && rows("members").length)
+    fail("Já existem integrantes. Configure o administrador pelo procedimento de migração.", 409);
+  const username = normalizedUsername(p.username);
+  const email = text(p.email, 180).toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email) || !validPasswordCiphertext(p.passwordCiphertext))
+    fail("Confira o usuário, e-mail e senha do administrador.");
+  props().setProperties({ ADMIN_EMAIL: email, ADMIN_USERNAME: username, ADMIN_PASSWORD_ENCRYPTED: p.passwordCiphertext });
+  initializeCentral();
+  props().setProperty("INITIAL_SETUP_COMPLETE", new Date().toISOString());
+  props().deleteProperty("ADMIN_PASSWORD_ENCRYPTED");
+  return { ok: true };
 }
 function normalizedUsername(value) {
   const username = text(value || "", 40).toLowerCase().trim();

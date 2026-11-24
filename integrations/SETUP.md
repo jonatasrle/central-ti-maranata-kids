@@ -12,6 +12,10 @@ O projeto **Central T.I. · Maranata Kids Campo Grande** foi criado na conta ded
 
 Antes da primeira implantação, execute `npm run auth:setup` em um terminal. Informe o usuário e a senha iniciais do administrador. O assistente fornecerá `CENTRAL_PASSWORD_KEY` para a Vercel e `ADMIN_USERNAME` / `ADMIN_PASSWORD_ENCRYPTED` para o Apps Script. A senha original não é impressa nem salva pelo assistente.
 
+Alternativamente, para uma base nova, configure `CENTRAL_PASSWORD_KEY` (32 bytes em base64) e `CENTRAL_SETUP_TOKEN` (32 bytes em base64url) como segredos de produção na Vercel. Execute `prepareCentralConnection` para gerar o segredo da ponte sem sobrescrever um existente. Depois de publicar e conectar o Apps Script, abra `/primeiro-acesso#token=TOKEN_DE_CONFIGURACAO` para o administrador definir pessoalmente o primeiro usuário e senha. O fragmento é removido da barra de endereço e não é enviado ao servidor ao abrir a página. A API exige o token, a ponte exige seu segredo, e o backend bloqueia novas configurações assim que existir qualquer acesso ou integrante. Remova `CENTRAL_SETUP_TOKEN` da Vercel após concluir o primeiro cadastro.
+
+Infraestrutura criada em 24/11/2026: pasta `18kcwGAtKkW9_5tU9RqPnjaOKSJIbh3B_`; planilha `11JCMDU3miUu2v58-ls_wH2qlIX4Uv-KhqQlnpM3pxxg`. As pastas de anexos e backups são filhas da pasta da Central, com IDs nas propriedades do projeto.
+
 Para uma nova configuração de um sistema já existente, execute o assistente com a chave atual em `CENTRAL_PASSWORD_KEY`; não substitua a chave usada pelas credenciais existentes.
 
 Em Configurações do projeto → Propriedades do script, defina:

@@ -440,3 +440,27 @@ test("primeiro acesso migra o administrador existente sem apagar os demais regis
   assert.equal(tables.credentials[0].passwordCiphertext, encrypted);
   assert.equal(tables.members[1].name, "B");
 });
+
+test("configuração inicial é de uso único e não substitui integrantes existentes", () => {
+  const { context, tables } = backend();
+  const settings: Record<string, string> = { SPREADSHEET_ID: "book" };
+  context.props = () => ({ getProperty: (k: string) => settings[k], setProperty: (k: string, v: string) => { settings[k] = v; }, setProperties: (v: object) => Object.assign(settings, v), deleteProperty: (k: string) => { delete settings[k]; } });
+  context.need = (key: string) => settings[key];
+  context.SpreadsheetApp = { openById: () => ({ getSheetByName: () => ({}) }) };
+  const input = { username: "Jonatas", email: "a@example.com", passwordCiphertext: encryptPassword("Inicial123!", Buffer.alloc(32, 7)) };
+  assert.throws(() => context.initialAccountSetup(input), /Já existem acessos/);
+  tables.credentials = [];
+  assert.throws(() => context.initialAccountSetup(input), /Já existem integrantes/);
+  tables.members = [];
+  let initialized = 0;
+  context.initializeCentral = () => { initialized++; };
+  assert.throws(() => context.initialAccountSetup({ ...input, passwordCiphertext: "texto" }), /Confira/);
+  assert.equal(initialized, 0);
+  assert.equal(context.initialAccountSetup(input).ok, true);
+  assert.equal(settings.ADMIN_USERNAME, "jonatas");
+  assert.equal(settings.ADMIN_EMAIL, "a@example.com");
+  assert.equal(settings.ADMIN_PASSWORD_ENCRYPTED, undefined);
+  assert.ok(settings.INITIAL_SETUP_COMPLETE);
+  assert.throws(() => context.initialAccountSetup(input), /já foi configurado/);
+  assert.equal(initialized, 1);
+});

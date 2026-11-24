@@ -59,6 +59,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Antibot from "./antibot";
+import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import {
   initialState,
   type CentralState,
@@ -496,6 +497,7 @@ export default function Central() {
     }
   }, [loaded, currentUser]);
   function go(id: NavId) {
+    if (id === "materials" && !MATERIALS_LIBRARY_ENABLED) return;
     setNav(id);
     setSearch("");
     setFilter("Todos");
@@ -1081,7 +1083,7 @@ export default function Central() {
           </button>
         </div>
       </section>
-      <section className="stats">
+      <section className={"stats" + (MATERIALS_LIBRARY_ENABLED ? "" : " without-materials")}>
         <button className="stat" onClick={() => go("requests")}>
           <span className="stat-icon orange">
             <Printer size={21} />
@@ -1133,6 +1135,8 @@ export default function Central() {
             <ArrowUpRight size={15} />
           </span>
         </button>
+        {/* Biblioteca preservada para retomada futura; acesso desativado pela chave. */}
+        {MATERIALS_LIBRARY_ENABLED && (
         <button className="stat" onClick={() => go("materials")}>
           <span className="stat-icon sky">
             <FolderOpen size={21} />
@@ -1148,6 +1152,7 @@ export default function Central() {
             Abrir biblioteca <ArrowUpRight size={15} />
           </span>
         </button>
+        )}
       </section>
       <div className="dashboard-columns">
         <section className="panel request-panel">
@@ -1286,7 +1291,7 @@ export default function Central() {
           )}
         </section>
       </div>
-      <div className="dashboard-columns lower">
+      <div className={"dashboard-columns lower" + (MATERIALS_LIBRARY_ENABLED ? "" : " without-materials")}>
         <section className="panel notices-panel">
           <div className="section-head">
             <div>
@@ -1324,6 +1329,7 @@ export default function Central() {
             </button>
           ))}
         </section>
+        {MATERIALS_LIBRARY_ENABLED && (
         <section className="materials-cta">
           <div className="folder-illustration">
             <FolderOpen size={46} strokeWidth={1.5} />
@@ -1337,6 +1343,7 @@ export default function Central() {
             Abrir materiais <ArrowRight size={17} />
           </button>
         </section>
+        )}
       </div>
     </>
   );
@@ -3053,7 +3060,7 @@ export default function Central() {
             },
             {
               name: "Google Drive",
-              body: "Materiais, solicitações e evidências.",
+              body: MATERIALS_LIBRARY_ENABLED ? "Materiais, solicitações e evidências." : "Anexos de solicitações e evidências dos Checks.",
             },
             { name: "E-mail", body: "Alertas e comunicados à equipe." },
             {
@@ -3905,7 +3912,8 @@ export default function Central() {
     requests: renderRequests,
     schedules: renderSchedules,
     pch: renderPCH,
-    materials: renderMaterials,
+    // Tela preservada, sem acesso enquanto a Biblioteca estiver pausada.
+    materials: () => MATERIALS_LIBRARY_ENABLED ? renderMaterials() : null,
     calendar: renderCalendar,
     inventory: renderInventory,
     purchases: renderPurchases,
@@ -3965,7 +3973,7 @@ export default function Central() {
       <div className="kids-navigation">
         <div className="kids-navigation-inner">
           <nav className="kids-primary-nav" aria-label="Menu principal">
-            {nav.filter((n) => n.group !== "GESTÃO").map((n) => (
+            {nav.filter((n) => n.group !== "GESTÃO" && (n.id !== "materials" || MATERIALS_LIBRARY_ENABLED)).map((n) => (
               <button
                 key={n.id}
                 className={"kids-nav-item " + (navId === n.id ? "active" : "")}

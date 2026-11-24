@@ -4,7 +4,7 @@ A Central permanece em prévia até concluir esta configuração. Utilize a cont
 
 ## 1. Planilha e pastas
 
-Crie uma planilha privada para a operação e pastas privadas separadas para **Materiais do T.I.**, **Anexos da Central** e **Backups**. Materiais pode ser uma pasta já existente. Anexos não deve ficar dentro de Materiais nem o contrário. Copie os IDs das URLs e mantenha os recursos privados.
+Crie uma planilha privada para a operação e pastas privadas para **Anexos da Central** e **Backups**. A Biblioteca de Materiais está pausada e não exige uma pasta agora. Caso seja reativada, use uma pasta de Materiais separada da de Anexos, sem aninhamento. Copie os IDs das URLs e mantenha os recursos privados.
 
 ## 2. Apps Script
 
@@ -17,7 +17,7 @@ Em Configurações do projeto → Propriedades do script, defina:
 | `SPREADSHEET_ID`          | Planilha operacional                                        |
 | `CENTRAL_SCRIPT_SECRET`   | Segredo aleatório de pelo menos 32 bytes; o mesmo da Vercel |
 | `ADMIN_EMAIL`             | E-mail do Jônatas, primeiro administrador                   |
-| `MATERIALS_FOLDER_ID`     | Pasta autorizada de Materiais                               |
+| `MATERIALS_FOLDER_ID`     | Opcional enquanto pausada; pasta autorizada ao reativar a Biblioteca |
 | `ATTACHMENTS_FOLDER_ID`   | Pasta separada de anexos                                    |
 | `BACKUP_FOLDER_ID`        | Pasta dos backups JSON                                      |
 | `APP_URL`                 | URL de produção da Central                                  |
@@ -60,7 +60,7 @@ A comparação ignora maiúsculas/minúsculas. Use células de data ou textos `A
 
 1. Entre como administrador e como integrante de teste. Verifique as permissões.
 2. Envie um pedido público com anexo e confirme protocolo e registro.
-3. Navegue e busque Materiais; tente um arquivo fora da pasta autorizada para confirmar a recusa.
+3. Confirme que a Biblioteca não aparece e que anexos de pedidos e Checks continuam acessíveis apenas a integrantes autorizados. Ao reativar Materiais, teste também a restrição à pasta autorizada.
 4. Envie um Check de teste como administrador, com defeito e falha de internet. Deve haver um alerta consolidado e uma entrada na fila de e-mails.
 5. Execute `processEmailQueue` e confirme a entrega real. Falhas ficam registradas e são reenviadas pelo gatilho.
 6. Confirme um backup JSON e teste a restauração em uma cópia da planilha.

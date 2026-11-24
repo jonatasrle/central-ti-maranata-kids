@@ -3445,3 +3445,12 @@ tbody tr:hover {
 .login-page { background: #dceefa; background-image: radial-gradient(#9abfda60 1px, transparent 1px); background-size: 22px 22px; }
 .login-card { border: 2px solid #a7c7e1; border-top: 7px solid #ff9452; border-radius: 24px; box-shadow: 5px 7px 0 #aac8df; background: #fffdf5; }
 .login-card > p { color: #5d7186; }
+
+/* Mantém o painel sem espaços vazios enquanto a Biblioteca estiver pausada. */
+.app-shell .dashboard-columns.lower.without-materials { grid-template-columns: 1fr; }
+@media (min-width: 951px) {
+  .app-shell .stats.without-materials { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 950px) {
+  .app-shell .stats.without-materials .stat:last-child { grid-column: 1 / -1; }
+}

@@ -4,7 +4,7 @@ Aplicação **Next.js**, versionada no GitHub e preparada para deploy na **Verce
 
 ## Estado da versão
 
-As treze áreas estão implementadas, com formulários, edição, filtros e navegação responsiva. Sem configurar as variáveis Google, a aplicação abre uma **prévia explicitamente identificada**: dados ilustrativos e alterações ficam apenas no navegador, sem e-mail ou upload real. Esses dados não são inseridos na planilha real.
+A Biblioteca de Materiais está pausada; seu código foi preservado atrás da chave `MATERIALS_LIBRARY_ENABLED = false`, na interface e no Apps Script. As demais áreas continuam disponíveis, com formulários, edição, filtros e navegação responsiva. Sem configurar as variáveis Google, a aplicação abre uma **prévia explicitamente identificada**: dados ilustrativos e alterações ficam apenas no navegador, sem e-mail ou upload real. Esses dados não são inseridos na planilha real.
 
 O backend operacional está em `integrations/Code.gs`. Para ativá-lo, implante o Apps Script na conta da secretaria seguindo [o guia](integrations/SETUP.md). Os testes automatizados usam serviços simulados; não comprovam uma integração Google ainda não configurada.
 
@@ -31,12 +31,12 @@ Versione `package-lock.json`. Na Vercel, use preset Next.js, instalação `npm c
 
 | Área          | Comportamento                                                                                                                                                                                                    |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Visão geral   | Solicitações abertas, próxima escala, Check, biblioteca e comunicados. Sem situação dos equipamentos.                                                                                                            |
+| Visão geral   | Solicitações abertas, próxima escala, Check e comunicados. Sem situação dos equipamentos.                                                                                                            |
 | Check do T.I. | Primeira tela para o escalado no domingo; presença, faltas, extras, caixas de som, quatro equipamentos, três conexões, falhas, evidências e observações. Um Check por domingo. Correção administrativa auditada. |
 | Solicitações  | Formulário sem login, protocolo, anexos, quantidade, impressão, papel e data. Filtros por status, classe, data, prioridade e texto. Sem atribuição de responsável.                                               |
 | Escalas       | Disponibilidade mensal, propostas substituíveis, distribuição de participações, edição e publicação pelo administrador. Sem classificação por experiência.                                                       |
 | PCH           | Grade permanente de segunda a domingo, 07h–22h a cada 30 minutos. Checkbox significa indisponibilidade; cores mostram a compatibilidade da equipe.                                                               |
-| Materiais     | Navegação e busca nas pastas autorizadas; prévia/download, upload, criação de pastas, renomeação, movimentação e acesso ao original no Drive. Sem duplicar armazenamento.                                        |
+| Materiais (pausado) | Código preservado; sem menu, cards, consultas ou operações no Drive. Ao reativar: navegação e busca nas pastas autorizadas; prévia/download, upload, criação de pastas, renomeação, movimentação e acesso ao original no Drive. Sem duplicar armazenamento.                                        |
 | Calendário    | Leitura da planilha existente; indicação de eventos com participação do T.I. Sem agenda paralela.                                                                                                                |
 | Inventário    | Nome, SKU, quantidade e funcionamento. Sem patrimônio, série, localização ou histórico de manutenção.                                                                                                            |
 | Compras       | Material, quantidade, justificativa, aprovação e recebimento. Sem prioridade.                                                                                                                                    |
@@ -71,3 +71,13 @@ O código de login expira em dez minutos, permite cinco tentativas e é usado um
 - Cotas de Sheets, Apps Script, Drive e e-mail continuam aplicáveis.
 
 Nunca versione segredos nem use prefixo `NEXT_PUBLIC_` para credenciais.
+
+## Retomar a Biblioteca de Materiais
+
+O módulo está preservado, com comentários em seus pontos de entrada. Para retomá-lo:
+
+1. Ative `MATERIALS_LIBRARY_ENABLED` em `lib/features.ts` e `integrations/Code.gs`.
+2. Configure `MATERIALS_FOLDER_ID` e confira a separação entre a pasta de Materiais e a de Anexos.
+3. Atualize a implantação do Apps Script e publique o site.
+
+Enquanto a chave estiver desligada, o login não consulta a Biblioteca e sua pasta não é obrigatória. O acesso aos anexos de pedidos e Checks permanece protegido e independente. Nenhum arquivo ou dado existente é apagado.

@@ -2,6 +2,8 @@
  * Configure Script Properties before running initializeCentral(). Never commit secrets.
  * Sheets stores operational rows; Drive stores actual files. All writes use a ScriptLock.
  */
+// Biblioteca pausada; manter alinhado com lib/features.ts ao reativar.
+const MATERIALS_LIBRARY_ENABLED = false;
 const TABLES = {
   members: "Integrantes",
   classes: "Classes",
@@ -154,12 +156,11 @@ function log(member, action, recordId) {
 function initializeCentral() {
   const owner = need("ADMIN_EMAIL").toLowerCase().trim();
   need("CENTRAL_SCRIPT_SECRET");
-  need("MATERIALS_FOLDER_ID");
   need("ATTACHMENTS_FOLDER_ID");
-  if (
+  if (MATERIALS_LIBRARY_ENABLED && (
     inside(need("ATTACHMENTS_FOLDER_ID"), need("MATERIALS_FOLDER_ID")) ||
     inside(need("MATERIALS_FOLDER_ID"), need("ATTACHMENTS_FOLDER_ID"))
-  )
+  ))
     throw new Error(
       "As pastas de Materiais e Anexos devem ser separadas, sem aninhamento.",
     );
@@ -352,7 +353,7 @@ function bootstrap(member) {
     ...n,
     read: (n.readBy || []).includes(member.id),
   }));
-  data.files = listMaterials();
+  data.files = MATERIALS_LIBRARY_ENABLED ? listMaterials() : [];
   data.events = calendarEvents();
   return { member, data };
 }
@@ -827,6 +828,7 @@ function materialMeta(file, parent) {
   };
 }
 function listMaterials() {
+  if (!MATERIALS_LIBRARY_ENABLED) return [];
   const result = [],
     root = need("MATERIALS_FOLDER_ID"),
     queue = [root],
@@ -935,6 +937,7 @@ function uploadAttachments(files, recordId) {
   }
 }
 function saveMaterial(input, member) {
+  if (!MATERIALS_LIBRARY_ENABLED) fail("Biblioteca de Materiais desativada.", 403);
   const root = need("MATERIALS_FOLDER_ID"),
     parent = input.parent === "root" ? root : text(input.parent, 150);
   if (!inside(parent, root)) fail("Pasta não autorizada.", 403);
@@ -964,9 +967,8 @@ function saveMaterial(input, member) {
 }
 function fileGet(id, member) {
   text(id, 150);
-  const materials = need("MATERIALS_FOLDER_ID"),
-    attachments = need("ATTACHMENTS_FOLDER_ID");
-  let allowed = inside(id, materials);
+  const attachments = need("ATTACHMENTS_FOLDER_ID");
+  let allowed = MATERIALS_LIBRARY_ENABLED && inside(id, need("MATERIALS_FOLDER_ID"));
   if (!allowed && inside(id, attachments)) {
     const meta = rows("attachments").find((a) => a.id === id);
     if (meta) {
@@ -997,6 +999,7 @@ function fileGet(id, member) {
 function deleteRecord(key, id, member) {
   admin(member);
   if (key === "files") {
+    if (!MATERIALS_LIBRARY_ENABLED) fail("Biblioteca de Materiais desativada.", 403);
     if (
       id === need("MATERIALS_FOLDER_ID") ||
       !inside(id, need("MATERIALS_FOLDER_ID"))

@@ -279,3 +279,33 @@ test("o backend recusa prioridades fora das três opções", () => {
   assert.throws(() => context.upsert("requests", { id: "req", status: "Pendente", priority: "Outra" }, tables.members[0]), /Prioridade inválida/);
   assert.equal(tables.requests[0].priority, "Normal");
 });
+
+test("Biblioteca pausada não consulta o Drive durante o login", () => {
+  const { context, tables } = backend();
+  context.listMaterials = () => { throw new Error("Não deve consultar a Biblioteca"); };
+  context.calendarEvents = () => [];
+  const result = context.bootstrap(tables.members[0]);
+  assert.equal(result.data.files.length, 0);
+});
+test("Biblioteca pausada recusa alterações e exclusões", () => {
+  const { context, tables } = backend();
+  assert.throws(() => context.upsert("files", { id: "arquivo", parent: "root" }, tables.members[0]), /Biblioteca de Materiais desativada/);
+  assert.throws(() => context.deleteRecord("files", "arquivo", tables.members[0]), /Biblioteca de Materiais desativada/);
+});
+test("anexos continuam acessíveis sem configurar uma pasta de Materiais", () => {
+  const { context, tables } = backend();
+  tables.attachments = [{ id: "anexo", recordId: "pedido" }];
+  tables.requests = [{ id: "pedido" }];
+  context.need = (key: string) => {
+    assert.equal(key, "ATTACHMENTS_FOLDER_ID");
+    return "anexos";
+  };
+  context.inside = (id: string, root: string) => id === "anexo" && root === "anexos";
+  context.DriveApp = { getFileById: () => ({
+    isTrashed: () => false, getMimeType: () => "image/png", getName: () => "evidencia.png",
+    getBlob: () => ({ getBytes: () => [1, 2, 3] }),
+  }) };
+  context.Utilities = { base64Encode: () => "AQID" };
+  assert.equal(context.fileGet("anexo", tables.members[1]).base64, "AQID");
+  assert.throws(() => context.fileGet("fora", tables.members[1]), /Arquivo não autorizado/);
+});

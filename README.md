@@ -27,6 +27,12 @@ npm run build
 
 Versione `package-lock.json`. Na Vercel, use preset Next.js, instalação `npm ci`, build `npm run build`. As funções usam a região de São Paulo.
 
+## Publicação automática
+
+O projeto existente `central-ti-maranata-kids` na Vercel está vinculado ao repositório privado `jonatasrle/central-ti-maranata-kids`. Cada push na branch `main` dispara o build e atualiza a produção após a conclusão bem-sucedida. O endereço permanece https://central-ti-maranata-kids.vercel.app/.
+
+As alterações do backend Google Apps Script continuam exigindo a atualização da sua implantação, conforme `integrations/SETUP.md`.
+
 ## Áreas
 
 | Área          | Comportamento                                                                                                                                                                                                    |
@@ -81,3 +87,4 @@ O módulo está preservado, com comentários em seus pontos de entrada. Para ret
 3. Atualize a implantação do Apps Script e publique o site.
 
 Enquanto a chave estiver desligada, o login não consulta a Biblioteca e sua pasta não é obrigatória. O acesso aos anexos de pedidos e Checks permanece protegido e independente. Nenhum arquivo ou dado existente é apagado.
+

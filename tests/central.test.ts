@@ -179,7 +179,7 @@ test("múltiplos problemas geram um único alerta consolidado", async () => {
 });
 test("publicação rejeita membros sem disponibilidade", async () => {
     const { context, tables } = backend();
-    await assert.rejects(async () => (await context.upsert("schedules", { id: "s", date: "2026-11-01", members: ["b"] }, tables.members[0])), /disponíveis/);
+    await assert.rejects(async () => (context.publishSchedules({ month: "2026-11", schedules: sundays("2026-11").map(date => ({date, members: ["b"]})) }, tables.members[0])), /disponíveis/);
 });
 test("solicitação salva a prioridade escolhida e usa Normal quando omitida", async () => {
     for (const priority of [undefined, "Normal", "Alta", "Urgente"]) {

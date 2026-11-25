@@ -1982,6 +1982,38 @@ export default function Central() {
       )}
     </section>
   );
+  async function publishScheduleMonth() {
+    if (!scheduleDraft || busy) return;
+    if (scheduleDraft.some(s => !s.members.length)) {
+      message("Defina pelo menos um integrante por domingo antes de publicar.");
+      return;
+    }
+    setBusy(true);
+    try {
+      let unchanged = false;
+      if (mode === "live") {
+        const result = await call("schedulePublish", { month, schedules: scheduleDraft });
+        unchanged = !!result.unchanged;
+        await reload();
+      } else {
+        const published = scheduleDraft.map(s => ({ id: s.id, date: s.date, members: s.members, status: "Publicada" }));
+        setData(current => ({ ...current,
+          schedules: [...current.schedules.filter(s => !s.date.startsWith(month)), ...published],
+          notices: [{ id: uid(), title: "Escala publicada · " + month,
+            body: published.map(s => fmt(s.date) + ": " + s.members.map(findName).join(", ")).join("\n"),
+            date: today, type: "Comunicado", audience: "Todos", read: false,
+            emailStatus: "Prévia · e-mail não enviado" }, ...current.notices],
+        }));
+      }
+      setScheduleDraft(null);
+      message(unchanged ? "A escala já estava publicada com esta equipe." :
+        mode === "preview" ? "Escala completa publicada nesta prévia." : "Escala completa publicada. Um único aviso foi preparado para a equipe.");
+    } catch (error) {
+      message((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const renderSchedules = () => (
     <>
       <div className="toolbar">
@@ -2003,6 +2035,7 @@ export default function Central() {
           <input
             aria-label="Mês da escala"
             type="month"
+            disabled={busy}
             value={month}
             onChange={(e) => {
               setMonth(e.target.value);
@@ -2012,6 +2045,7 @@ export default function Central() {
           {isAdmin && view !== "availability" && (
             <button
               className="btn primary"
+              disabled={busy}
               onClick={() => {
                 setScheduleDraft(
                   suggestions(
@@ -2107,9 +2141,11 @@ export default function Central() {
                 ? "Você está revisando uma proposta."
                 : "A escala publicada fica disponível para toda a equipe."}
               <small>
-                As sugestões consideram a disponibilidade e a distribuição das
-                participações. Você revisa, altera ou pede outra opção.
+                As sugestões incluem todos os integrantes com disponibilidade no mês antes de repetir nomes.
+                As edições só são enviadas à equipe ao publicar a escala completa.
               </small>
+              {scheduleDraft && data.members.some(m => m.active && !scheduleDraft.some(s => s.members.includes(m.id))) &&
+                <small>Fora do rascunho: {data.members.filter(m => m.active && !scheduleDraft.some(s => s.members.includes(m.id))).map(m => m.name).join(", ")}. Confira as disponibilidades.</small>}
             </span>
           </div>
           <div className="schedule-list">
@@ -2147,6 +2183,7 @@ export default function Central() {
                   {isAdmin && (
                     <button
                       className="icon-button"
+                      disabled={busy}
                       aria-label={"Editar escala " + fmt(date)}
                       onClick={() => formModal("schedule", s)}
                     >
@@ -2162,6 +2199,7 @@ export default function Central() {
               <span>Revise os domingos antes de publicar.</span>
               <button
                 className="btn subtle"
+                disabled={busy}
                 onClick={() => setScheduleDraft(null)}
               >
                 Descartar proposta
@@ -2169,39 +2207,10 @@ export default function Central() {
               <button
                 className="btn primary"
                 disabled={busy}
-                onClick={async () => {
-                  if (scheduleDraft.some((s) => s.members.length === 0)) {
-                    message(
-                      "Defina pelo menos um integrante por domingo antes de publicar.",
-                    );
-                    return;
-                  }
-                  setBusy(true);
-                  let ok = true;
-                  for (const s of scheduleDraft) {
-                    if (
-                      !(await commit("schedules", {
-                        ...s,
-                        status: "Publicada",
-                      }))
-                    ) {
-                      ok = false;
-                      break;
-                    }
-                  }
-                  setBusy(false);
-                  if (ok) {
-                    setScheduleDraft(null);
-                    message(
-                      mode === "preview"
-                        ? "Escala publicada nesta prévia."
-                        : "Escala publicada para a equipe.",
-                    );
-                  }
-                }}
+                onClick={publishScheduleMonth}
               >
                 <Check size={17} />
-                Publicar escala
+                Publicar escala completa
               </button>
             </div>
           )}
@@ -3530,32 +3539,27 @@ export default function Central() {
                 message("Selecione pelo menos um integrante disponível.");
                 return;
               }
-              if (scheduleDraft) {
-                setScheduleDraft((s) =>
-                  s!.map((x) =>
-                    x.date === r!.date
-                      ? {
-                          ...x,
-                          members,
-                          warning:
-                            members.length < 2
-                              ? "Apenas um integrante nesta escala."
-                              : "",
-                        }
-                      : x,
-                  ),
-                );
-                close();
-              } else if (
-                await commit("schedules", {
-                  ...r!,
-                  members,
-                  status: "Publicada",
-                })
-              ) {
-                close();
-                message("Escala atualizada.");
-              }
+              setScheduleDraft((current) =>
+                (current || sundays(month).map(date => ({
+                  id: "s-" + date, date,
+                  members: data.schedules.find(s => s.date === date)?.members || [],
+                  status: "Rascunho",
+                }))).map((x) =>
+                  x.date === r!.date
+                    ? {
+                        ...x,
+                        members,
+                        status: "Rascunho",
+                        warning:
+                          members.length < 2
+                            ? "Apenas um integrante nesta escala."
+                            : "",
+                      }
+                    : x,
+                ),
+              );
+              close();
+              message("Equipe salva no rascunho. Publique a escala completa quando terminar.");
             }}
           >
             <p className="muted">
@@ -3592,7 +3596,7 @@ export default function Central() {
             <footer className="form-footer">
               <button className="btn primary" type="submit">
                 <Check size={17} />
-                Salvar equipe
+                Salvar no rascunho
               </button>
             </footer>
           </form>

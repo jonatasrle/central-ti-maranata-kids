@@ -32,6 +32,7 @@ export async function POST(request: Request) {
         "publicInfo",
         "publicRequest",
         "profileUpdate",
+        "schedulePublish",
         "upsert",
         "delete",
       ].includes(body.action)

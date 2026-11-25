@@ -80,41 +80,68 @@ export function suggestions(
   previous: Row[],
   seed = 0,
 ) {
-  const counts: Record<string, number> = {};
+  const history: Record<string, number> = {};
   previous
     .filter((s) => s.status === "Publicada" && !s.date.startsWith(month))
     .forEach((s) =>
       (s.members || []).forEach(
-        (id: string) => (counts[id] = (counts[id] || 0) + 1),
+        (id: string) => (history[id] = (history[id] || 0) + 1),
       ),
     );
-  return sundays(month).map((date, index) => {
-    const available = members.filter(
-      (m) =>
-        m.active &&
-        availability.some(
-          (a) => a.memberId === m.id && a.date === date && a.available,
-        ),
-    );
-    const ranked = available
-      .map((m) => ({
-        m,
-        score:
-          (counts[m.id] || 0) * 100 +
-          ((members.indexOf(m) * 17 + seed * 13 + index * 7) % 31),
-      }))
-      .sort((a, b) => a.score - b.score);
-    const ids = ranked.slice(0, 2).map((x) => x.m.id);
-    ids.forEach((id) => (counts[id] = (counts[id] || 0) + 1));
+  const dates = sundays(month);
+  const daysFor = new Map(members.filter(m => m.active).map(m => [m.id,
+    dates.filter(date => availability.some(a => a.memberId === m.id && a.date === date && a.available)),
+  ]));
+  const tie = (id: string, day = 0) => (members.findIndex(m => m.id === id) * 17 + seed * 13 + day * 7) % 31;
+  const eligible = members.filter(m => daysFor.get(m.id)?.length).sort((a, b) =>
+    daysFor.get(a.id)!.length - daysFor.get(b.id)!.length ||
+    (history[a.id] || 0) - (history[b.id] || 0) || tie(a.id) - tie(b.id));
+  // Match the entire month before filling any second participation. Reassignments
+  // leave room for people who can attend only a particular Sunday.
+  const slots: string[] = [], owners = new Map<number, string>();
+  const assign = (id: string, visited: Set<number>): boolean => {
+    const possible = slots.map((date, slot) => ({ date, slot }))
+      .filter(({ date, slot }) => !visited.has(slot) && daysFor.get(id)!.includes(date))
+      .sort((a, b) => Number(owners.has(a.slot)) - Number(owners.has(b.slot)) ||
+        ((a.slot + seed) % slots.length) - ((b.slot + seed) % slots.length));
+    for (const { slot } of possible) {
+      visited.add(slot);
+      const previousOwner = owners.get(slot);
+      if (!previousOwner || assign(previousOwner, visited)) { owners.set(slot, id); return true; }
+    }
+    return false;
+  };
+  slots.push(...dates, ...dates);
+  for (const member of eligible) {
+    if (assign(member.id, new Set())) continue;
+    // Use a trio or larger team when two places per Sunday cannot fit everyone.
+    slots.push(...dates);
+    assign(member.id, new Set());
+  }
+  const teams = dates.map(date => [...owners].filter(([slot]) => slots[slot] === date).map(([, id]) => id));
+  const counts: Record<string, number> = {};
+  teams.flat().forEach(id => counts[id] = (counts[id] || 0) + 1);
+  dates.forEach((date, index) => {
+    const ids = teams[index];
+    while (ids.length < 2) {
+      const candidate = eligible.filter(m => daysFor.get(m.id)!.includes(date) && !ids.includes(m.id))
+        .sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0) ||
+          (history[a.id] || 0) - (history[b.id] || 0) || tie(a.id, index) - tie(b.id, index))[0];
+      if (!candidate) break;
+      ids.push(candidate.id); counts[candidate.id] = (counts[candidate.id] || 0) + 1;
+    }
+  });
+  return dates.map((date, index) => {
+    const ids = teams[index], warnings = [];
+    if (ids.length < 2) warnings.push("Disponibilidade insuficiente para formar uma dupla.");
+    if (ids.some(id => counts[id] > 1)) warnings.push("Há repetição para completar a equipe com as disponibilidades informadas.");
+    if (ids.length > 2) warnings.push("Equipe ampliada para incluir todos os integrantes disponíveis.");
     return {
       id: "s-" + date,
       date,
       members: ids,
       status: "Rascunho",
-      warning:
-        ids.length < 2
-          ? "Disponibilidade insuficiente para formar uma dupla."
-          : "",
+      warning: warnings.join(" "),
     };
   });
 }

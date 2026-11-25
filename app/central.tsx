@@ -1,6 +1,7 @@
 "use client";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -66,6 +67,7 @@ import PaperField from "./paper-field";
 import VaultPanel from "./vault-panel";
 import SecretInput from "./secret-input";
 import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
+import { APP_VERSION } from "../lib/version";
 import {
   initialState,
   type CentralState,
@@ -315,10 +317,12 @@ export default function Central() {
     [priorityFilter, setPriorityFilter] = useState("Todas"),
     [login, setLogin] = useState(false),
     [loginError, setLoginError] = useState(""),
+    [calendarWarning, setCalendarWarning] = useState(""),
     [protocol, setProtocol] = useState(""),
     [pchMember, setPchMember] = useState("m0");
   const previewPasswords = useRef(new Map<string, string>());
   const previewVaultPasswords = useRef(new Map<string, string>());
+  const writeQueue = useRef<Promise<void>>(Promise.resolve());
   const [revealedPassword, setRevealedPassword] = useState("");
   useEffect(() => { if (modal?.kind !== "member") setRevealedPassword(""); }, [modal?.kind]);
   const managementRef = useRef<HTMLDivElement>(null);
@@ -340,8 +344,21 @@ export default function Central() {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [managementOpen]);
-  const user =
-    data.members.find((m) => m.id === currentUser) || data.members[0];
+  const memberById = useMemo(() => new Map(data.members.map(member => [member.id, member])), [data.members]);
+  const pchIndex = useMemo(() => {
+    const active = new Set(data.members.filter(m => m.active).map(m => m.id));
+    const blocked = new Map<string, Set<string>>(), own = new Map<string, Row>();
+    for (const row of data.pch) {
+      const slot = row.day + "-" + row.time;
+      own.set(row.memberId + "-" + slot, row);
+      if (row.unavailable && active.has(row.memberId)) {
+        if (!blocked.has(slot)) blocked.set(slot, new Set());
+        blocked.get(slot)!.add(row.memberId);
+      }
+    }
+    return { activeCount: active.size, blocked, own };
+  }, [data.members, data.pch]);
+  const user = memberById.get(currentUser) || data.members[0];
   const isAdmin =
     mode === "preview"
       ? previewRole === "Administrador"
@@ -360,7 +377,8 @@ export default function Central() {
     const res = await fetch("/api/central", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, payload, collection, record }),
+      body: JSON.stringify({ action, payload, collection, record,
+        returnState: ["upsert", "profileUpdate", "schedulePublish"].includes(action) }),
     });
     const json = await res.json();
     if (res.status === 401) {
@@ -373,39 +391,40 @@ export default function Central() {
   }
   async function reload() {
     const r = await call("bootstrap");
-    setData(r.data);
-    setCurrentUser(r.member.id);
-    setPchMember(r.member.id);
+    applyState(r);
     return r;
+  }
+  function applyState(result: { data: CentralState; member: Row; calendarWarning?: string }) {
+    setData(current => ({ ...result.data, events: result.data.events || current.events }));
+    setCurrentUser(result.member.id);
+    setPchMember(current => result.data.members.some(m => m.id === current && m.active) ? current : result.member.id);
+    if (result.data.events) setCalendarWarning(result.calendarWarning || "");
+  }
+  async function refreshAfterMutation(result: { data?: CentralState; member?: Row }) {
+    if (result.data && result.member) applyState({ data: result.data, member: result.member });
+    else await reload();
   }
   useEffect(() => {
     let cancelled = false;
     async function init() {
-      let liveConfigured = false;
+      let liveConfigured = true;
       try {
         const params = new URLSearchParams(window.location.search);
-        setPublicView(
-          window.location.pathname === "/solicitar" ||
-            params.get("publico") === "1",
-        );
+        const isPublic = window.location.pathname === "/solicitar" || params.get("publico") === "1";
+        setPublicView(isPublic);
         setPublicClass(params.get("classe") || "");
-        const res = await fetch("/api/central").then((r) => r.json());
+        const response = await fetch("/api/central", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: isPublic ? "publicInfo" : "bootstrap" }) });
+        const res = await response.json();
         if (cancelled) return;
-        if (res.configured) {
-          liveConfigured = true;
+        if (!(res.configured === false && res.preview === true)) {
           setConnected(true);
           setMode("live");
-          const r = await call(
-            params.get("publico") === "1" ? "publicInfo" : "bootstrap",
-          );
-          if (cancelled) return;
-          if (r.data) {
-            setData(r.data);
-            setCurrentUser(r.member.id);
-            setPchMember(r.member.id);
-          } else if (r.classes) setData((d) => ({ ...d, classes: r.classes }));
-          setMode("live");
+          if (!response.ok || res.error) throw new Error(response.status === 401 ? "Entre com seu usuário para acessar a Central." : res.error || "Não foi possível carregar a Central.");
+          if (res.data) applyState(res);
+          else if (res.classes) setData((d) => ({ ...d, classes: res.classes }));
         } else {
+          liveConfigured = false;
           const saved = localStorage.getItem("mk-central-preview-v3");
           if (saved) {
             try {
@@ -432,7 +451,9 @@ export default function Central() {
           }
         }
       } catch (e) {
+        if (cancelled) return;
         if (liveConfigured) {
+          setMode("live");
           setLogin(true);
           if (
             (e as Error).message !==
@@ -492,6 +513,10 @@ export default function Central() {
     setView("grid");
   }
   async function commit(collection: Collection, row: Row) {
+    const previous = writeQueue.current;
+    let finish!: () => void;
+    writeQueue.current = new Promise<void>(resolve => { finish = resolve; });
+    await previous;
     try {
       if (mode === "live") {
         const result = await call("upsert", undefined, collection, row);
@@ -500,7 +525,7 @@ export default function Central() {
           setLogin(true);
           return true;
         }
-        await reload();
+        await refreshAfterMutation(result);
       } else {
         if (collection === "members") {
           if (typeof row.password === "string" && row.password) previewPasswords.current.set(row.id, row.password);
@@ -534,7 +559,7 @@ export default function Central() {
           return {
             ...d,
             [collection]: list.some((x) => x.id === row.id)
-              ? list.map((x) => (x.id === row.id ? row : x))
+              ? list.map((x) => (x.id === row.id ? { ...x, ...row } : x))
               : [row, ...list],
             notices:
               collection === "notices"
@@ -559,6 +584,8 @@ export default function Central() {
     } catch (e) {
       message((e as Error).message);
       return false;
+    } finally {
+      finish();
     }
   }
   async function remove(collection: Collection, row: Row) {
@@ -579,15 +606,15 @@ export default function Central() {
     message("Registro removido.");
   }
   function findName(id: string) {
-    return data.members.find((m) => m.id === id)?.name || "Integrante removido";
+    return memberById.get(id)?.name || "Integrante removido";
   }
   function findAvatar(id: string) {
-    return data.members.find((m) => m.id === id)?.avatar || "";
+    return memberById.get(id)?.avatar || "";
   }
   async function saveProfile(values: ProfileValues) {
     if (mode === "live") {
-      await call("profileUpdate", values);
-      await reload();
+      const result = await call("profileUpdate", values);
+      await refreshAfterMutation(result);
     } else {
       if (data.members.some(member => member.id !== currentUser && member.username === values.username)) throw new Error("Usuário já cadastrado.");
       setData(current => ({ ...current, members: current.members.map(member => member.id === currentUser ? { ...member, ...values } : member) }));
@@ -1791,7 +1818,7 @@ export default function Central() {
     if (busy || row.status === status) return;
     setBusy(true);
     try {
-      if (await commit("requests", { ...row, status }))
+      if (await commit("requests", { id: row.id, status }))
         message(status === "Concluída" ? "Solicitação concluída." : "Solicitação cancelada.");
     } finally {
       setBusy(false);
@@ -1994,7 +2021,7 @@ export default function Central() {
       if (mode === "live") {
         const result = await call("schedulePublish", { month, schedules: scheduleDraft });
         unchanged = !!result.unchanged;
-        await reload();
+        await refreshAfterMutation(result);
       } else {
         const published = scheduleDraft.map(s => ({ id: s.id, date: s.date, members: s.members, status: "Publicada" }));
         setData(current => ({ ...current,
@@ -2038,6 +2065,7 @@ export default function Central() {
             disabled={busy}
             value={month}
             onChange={(e) => {
+              if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) return;
               setMonth(e.target.value);
               setScheduleDraft(null);
             }}
@@ -2302,23 +2330,9 @@ export default function Central() {
                 <tr key={time}>
                   <td>{time}</td>
                   {Array.from({ length: 7 }, (_, day) => {
-                    const blocked = data.pch.filter(
-                      (p) =>
-                        p.day === day &&
-                        p.time === time &&
-                        p.unavailable &&
-                        data.members.some(
-                          (m) => m.active && m.id === p.memberId,
-                        ),
-                    ).length;
-                    const count =
-                      data.members.filter((m) => m.active).length - blocked;
-                    const own = data.pch.find(
-                      (p) =>
-                        p.day === day &&
-                        p.time === time &&
-                        p.memberId === pchMember,
-                    );
+                    const blocked = pchIndex.blocked.get(day + "-" + time)?.size || 0;
+                    const count = pchIndex.activeCount - blocked;
+                    const own = pchIndex.own.get(pchMember + "-" + day + "-" + time);
                     return (
                       <td
                         key={day}
@@ -2908,9 +2922,10 @@ export default function Central() {
             aria-label="Mês do calendário"
             type="month"
             value={month}
-            onChange={(e) => setMonth(e.target.value)}
+            onChange={(e) => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) setMonth(e.target.value); }}
           />
         </div>
+        {calendarWarning && <p className="error-box" role="alert">{calendarWarning}</p>}
         <div className="calendar-layout">
           <section className="panel calendar">
             <div className="section-head">
@@ -3324,7 +3339,7 @@ export default function Central() {
                   />
                 </Field>
                 <Field label="Usuário" hint="3 a 40 caracteres: letras sem acentos, números, ponto, hífen ou sublinhado.">
-                  <input name="username" required minLength={3} maxLength={40} autoComplete="off" autoCapitalize="none" spellCheck={false} pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,39}" defaultValue={r?.username || ""} />
+                  <input name="username" required minLength={3} maxLength={40} autoComplete="off" autoCapitalize="none" spellCheck={false} pattern={"[A-Za-z0-9][A-Za-z0-9._\\-]{2,39}"} defaultValue={r?.username || ""} />
                 </Field>
                 <Field label={r ? "Nova senha" : "Senha"} hint={mode === "preview" ? "Use uma senha fictícia. Na prévia, ela fica apenas nesta sessão e não é salva no navegador." : r ? "Deixe em branco para manter a senha atual. Mínimo de 8 caracteres." : "Mínimo de 8 caracteres."}>
                   <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required={!r || (mode === "live" && !r.hasPassword)} />
@@ -3480,7 +3495,7 @@ export default function Central() {
                 value={r!.priority || "Normal"}
                 onChange={async (e) => {
                   const row = { ...r!, priority: e.target.value };
-                  if (await commit("requests", row))
+                  if (await commit("requests", { id: r!.id, priority: row.priority }))
                     setModal({ kind: "request-detail", row });
                 }}
               >
@@ -3510,7 +3525,7 @@ export default function Central() {
                 value={r!.status}
                 onChange={async (e) => {
                   const row = { ...r!, status: e.target.value };
-                  if (await commit("requests", row)) {
+                  if (await commit("requests", { id: r!.id, status: row.status })) {
                     setModal({ kind: "request-detail", row });
                     message("Status atualizado.");
                   }
@@ -3853,7 +3868,7 @@ export default function Central() {
           )}
         </section>
         <footer className="public-footer">
-          Central T.I. · Maranata Kids Campo Grande
+          Central T.I. · Maranata Kids Campo Grande · v{APP_VERSION}
         </footer>
         {toast && (
           <div className="toast" role="status">
@@ -3999,7 +4014,7 @@ export default function Central() {
         <footer className="app-footer">
           <span>
             Central T.I. <span className="footer-cross">✦</span> Maranata Kids
-            Campo Grande
+            Campo Grande · v{APP_VERSION}
           </span>
         </footer>
       </div>

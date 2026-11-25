@@ -7,3 +7,12 @@ test('avisos são reservados uma vez e falha de envio fica persistida para reten
  assert.deepEqual(result,{sent:1,failed:1});assert.deepEqual(sent,['a','b']);assert.equal(tables.notices[0].emailStatus,'Enviado');assert.equal(tables.outbox[1].status,'Pendente');assert.ok(tables.outbox[1].nextAttempt>Date.now());
  sent.length=0;await drainEmailQueue(repo,async(row:any)=>{sent.push(row.id);});assert.deepEqual(sent,[]);
 });
+test('destinatário ausente é encerrado sem retentativas infinitas',async()=>{
+ const tables:any={outbox:[{id:'sem-email',noticeId:'n',to:[],status:'Pendente',nextAttempt:0,attempts:0}],notices:[{id:'n'}]};
+ const repo:any={transaction:async(work:any)=>work(new SheetSnapshot(tables))};
+ const result=await drainEmailQueue(repo);
+ assert.deepEqual(result,{sent:0,failed:1});
+ assert.equal(tables.outbox[0].status,'Falha permanente');assert.equal(tables.outbox[0].nextAttempt,0);
+ assert.match(tables.notices[0].emailStatus,/destinatários/);
+ assert.deepEqual(await drainEmailQueue(repo),{sent:0,failed:0});
+});

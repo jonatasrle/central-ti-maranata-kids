@@ -36,3 +36,18 @@ test("uma autorização de outra conta nunca é usada para acessar a base", asyn
   assert.equal(calls, 2);
   assert.equal(client.googleConfigured({}), false);
 });
+test("token expirado é renovado uma vez; outras falhas não repetem gravações", async t => {
+  const originalFetch = globalThis.fetch; t.after(() => { globalThis.fetch = originalFetch; });
+  let refreshes = 0, requests = 0;
+  globalThis.fetch = (async (url: any) => {
+    if (String(url).endsWith("/token")) return Response.json({ access_token: "fake-" + ++refreshes, expires_in: 3600 });
+    if (String(url).endsWith("/userinfo")) return Response.json({ email: "ti.mkidscg@gmail.com", verified_email: true });
+    requests++; return requests === 1 ? Response.json({}, { status: 401 }) : Response.json({ ok: true });
+  }) as typeof fetch;
+  const client = await import(new URL("../lib/server/google-client.js", import.meta.url).href + "?refresh-once");
+  assert.equal((await client.googleJson("sheets", "/spreadsheets/exemplo")).ok, true);
+  assert.equal(refreshes, 2); assert.equal(requests, 2);
+  globalThis.fetch = (async () => { requests++; return Response.json({}, {status: 503}); }) as typeof fetch;
+  await assert.rejects(() => client.googleJson("sheets", "/spreadsheets/exemplo:batchUpdate", {method:"POST",body:"{}"}));
+  assert.equal(requests, 3);
+});

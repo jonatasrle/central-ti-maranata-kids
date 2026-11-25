@@ -48,12 +48,17 @@ export function localDate() {
     day: "2-digit",
   }).format(new Date());
 }
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
 export function fmt(date: string, options?: Intl.DateTimeFormatOptions) {
-  if (!date) return "—";
-  return new Intl.DateTimeFormat(
-    "pt-BR",
-    options || { day: "2-digit", month: "short" },
-  ).format(new Date(date.slice(0, 10) + "T12:00:00"));
+  if (!date || !validDate(date.slice(0, 10))) return "—";
+  const format = options || { day: "2-digit", month: "short" }, key = JSON.stringify(format);
+  if (!dateFormats.has(key)) dateFormats.set(key, new Intl.DateTimeFormat("pt-BR", format));
+  return dateFormats.get(key)!.format(new Date(date.slice(0, 10) + "T12:00:00"));
+}
+export function validDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T12:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 export function sundays(month: string) {
   const [y, m] = month.split("-").map(Number);

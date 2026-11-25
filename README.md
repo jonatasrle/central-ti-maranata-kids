@@ -4,13 +4,13 @@ Aplicação **Next.js**, versionada no GitHub e preparada para deploy na **Verce
 
 ## Estado da versão
 
-A Biblioteca de Materiais está pausada; seu código foi preservado atrás da chave `MATERIALS_LIBRARY_ENABLED = false`, em `lib/features.ts`. As demais áreas continuam disponíveis, com formulários, edição, filtros e navegação responsiva. Sem configurar as variáveis Google, a aplicação abre uma **prévia explicitamente identificada**: dados ilustrativos e alterações ficam apenas no navegador, sem e-mail ou upload real. Esses dados não são inseridos na planilha real.
+**Versão 1.0.0.** A Biblioteca de Materiais está pausada; seu código foi preservado atrás da chave `MATERIALS_LIBRARY_ENABLED = false`, em `lib/features.ts`. As demais áreas continuam disponíveis, com formulários, edição, filtros e navegação responsiva. Ambientes locais e de preview sem variáveis Google abrem uma **prévia explicitamente identificada**: dados ilustrativos e alterações ficam apenas no navegador, sem e-mail ou upload real. Em produção, a falta de configuração mostra um erro e nunca oferece cadastro de dados ilustrativos.
 
 O backend operacional está em `lib/server/`, executado na Vercel, usando as APIs do Sheets, Drive e Gmail diretamente. A autorização da conta dedicada foi conectada pelo cliente em modo Pessoal. Em 25/11/2026, foram confirmados o cadastro e login do administrador, leitura e gravação na planilha real, acesso à pasta privada de anexos e envio de um comunicado apenas ao administrador, com confirmação da API Gmail. O primeiro acesso foi desativado após o cadastro. Os testes automatizados usam serviços simulados; as demais verificações operacionais estão descritas [no guia](integrations/SETUP.md).
 
 ## Executar
 
-Requer Node.js 22.13 ou superior.
+Requer Node.js 22.13 ou superior dentro da série **22.x**, fixada também na Vercel. Next.js 16.4.6.
 
 ```bash
 npm ci
@@ -70,6 +70,18 @@ O menu do usuário oferece **Configurar perfil** e **Sair**. Cada integrante pod
 O cofre da equipe fica na aba privada `CofreCredenciais`. Suas senhas usam AES-256-GCM com contexto separado das credenciais de login e a mesma chave do servidor. O bootstrap retorna somente nomes e identificadores: a senha é consultada individualmente, mediante sessão válida, ao clicar no olho, com auditoria e resposta sem cache. Senhas reveladas ficam apenas na memória da página e são descartadas ao ocultar, atualizar os dados ou sair dessa área. O cadastro e a edição são restritos ao administrador.
 
 Nas solicitações, selecionar **Outro** em Tipo de papel exibe **Qual tipo de papel?**. O texto é obrigatório nesse caso, fica em `paperOther` e aparece na lista e nos detalhes do pedido. Os registros antigos permanecem compatíveis.
+
+## Otimizações da versão 1.0
+
+- Carregamento inicial em uma requisição; acessos sem sessão não consultam a planilha privada.
+- Gravações autenticadas devolvem o estado já validado, dispensando outra chamada de bootstrap. Edições rápidas no mesmo navegador são salvas em sequência.
+- Login, formulário público, cofre, e-mail e manutenção carregam somente as abas necessárias. Somente as colunas A e B são lidas; a coluna C continua sendo escrita para manter o histórico de atualização.
+- Quando não há fila, backup semanal vencido ou sessões expiradas, a manutenção usa uma leitura agrupada e nenhuma transação de escrita.
+- O calendário usa cache de 60 segundos por processo; consultas simultâneas compartilham a mesma leitura. Sua indisponibilidade não bloqueia os outros módulos.
+- Histórico e comunicados aparecem do mais recente para o mais antigo. A resposta limita o histórico aos 200 registros mais recentes; a planilha e os backups preservam os demais.
+- PCH e busca de integrantes usam índices em memória. Datas inválidas, campos fora das opções aceitas e destinatários ausentes são tratados antes de trabalho desnecessário.
+
+Detalhes de validação e limites das medições estão em [RELEASE-1.0.md](docs/RELEASE-1.0.md).
 
 ## Limites e pendências
 

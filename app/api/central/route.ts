@@ -8,12 +8,13 @@ const response = (data: unknown, status = 200) =>
 export async function GET() {
   return response({
     configured: configured(),
+    preview: !configured() && process.env.VERCEL_ENV !== "production",
   });
 }
 export async function POST(request: Request) {
   if (!configured())
     return response(
-      { error: "As integrações ainda não foram conectadas." },
+      { error: "As integrações ainda não foram conectadas.", configured: false, preview: process.env.VERCEL_ENV !== "production" },
       503,
     );
   if (request.headers.get("origin") !== new URL(request.url).origin)
@@ -25,7 +26,9 @@ export async function POST(request: Request) {
         { error: "Os arquivos devem somar no máximo 4 MB." },
         413,
       );
-    const body = JSON.parse(raw);
+    let body;
+    try { body = JSON.parse(raw); } catch { return response({ error: "Requisição inválida." }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return response({ error: "Requisição inválida." }, 400);
     if (
       ![
         "bootstrap",
@@ -66,6 +69,7 @@ export async function POST(request: Request) {
       body.payload,
       body.collection,
       body.record,
+      body.returnState === true,
     );
     return response(result, result.error ? result.code || 400 : 200);
   } catch {

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SheetsRepository, SheetSnapshot } from '../lib/server/sheets-store.js';
 import { TABLES } from '../lib/server/central-service.js';
+import { maintenance } from '../lib/server/jobs.js';
 
 function googleSheets() {
   let state: any = { sheets: Object.entries(TABLES).map(([key,title],i)=>({properties:{title,sheetId:i+1,gridProperties:{rowCount:1000}},values:[]})), named: {} };
@@ -56,4 +57,25 @@ test('erro de validação não salva registros parciais; tentativas de login con
 test('alterações são texto explícito e a capacidade das abas cresce antes da escrita',()=>{
   const store=new SheetSnapshot({members:[]},{members:{old:1000}},{members:1},{members:1000});store.put('members',{id:'=formula',name:'=IMPORTXML()'});
   const requests=store.requests();assert.ok(requests[0].appendDimension);const write:any=requests[1].updateCells;assert.equal(write.rows[0].values[0].userEnteredValue.stringValue,'=formula');assert.equal(write.start.rowIndex,1000);
+});
+test('transações parciais não leem outras abas e impedem gravação em tabela não carregada',async()=>{
+  const fake=googleSheets(),repo=fake.repo();
+  await repo.transaction(store=>store.put('members',{id:'preservado',name:'Nome'}));
+  fake.calls.length=0;
+  await repo.transaction(store=>store.put('classes',{id:'classe',name:'Classe'}),{keys:['classes']});
+  const query=new URL(fake.calls.find(c=>c.includes('values:batchGet'))!,'https://example.test');
+  assert.deepEqual(query.searchParams.getAll('ranges'),["'Classes'!A2:B"]);
+  await assert.rejects(()=>repo.transaction(store=>store.put('members',{id:'proibido'}),{keys:['classes']}),/Registro inválido/);
+  assert.deepEqual((await repo.load(['members'])).rows('members'),[{id:'preservado',name:'Nome'}]);
+});
+test('manutenção sem pendências usa um batchGet e nenhuma transação de escrita',async()=>{
+  const fake=googleSheets(),repo=fake.repo();
+  await repo.transaction(store=>store.put('jobs',{id:'weekly-backup',completedAt:Date.now()}));
+  fake.calls.length=0;
+  const options:any={config:{BACKUP_FOLDER_ID:'backup'},files:{upload:async()=>{throw new Error('Não deve executar backup.');}}};
+  const result=await maintenance(repo,options);
+  assert.deepEqual(result,{email:{sent:0,failed:0},backup:{skipped:true}});
+  assert.equal(fake.calls.length,1);
+  const query=new URL(fake.calls[0],'https://example.test');
+  assert.deepEqual(query.searchParams.getAll('ranges'),["'FilaEmail'!A2:B","'Tarefas'!A2:B","'Sessoes'!A2:B","'LimitesAcesso'!A2:B"]);
 });

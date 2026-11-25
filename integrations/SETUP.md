@@ -57,6 +57,10 @@ Abra `/primeiro-acesso#token=TOKEN_DE_CONFIGURACAO` no site publicado. O própri
 
 ## Validação operacional
 
+Confirmado em produção em **25/11/2026**: troca das três credenciais pelo cliente Pessoal; cadastro e login do primeiro administrador; leitura e gravação no Sheets; leitura dos metadados da pasta privada de anexos; criação de notificação para o administrador e envio pelo Gmail, com status persistido **Enviado**. O envio confirmado pela API não comprova a posição da mensagem na caixa de entrada do destinatário. `CENTRAL_SETUP_TOKEN` foi esvaziado e a configuração foi republicada para desativar o link de primeiro acesso.
+
+O formulário público aguarda Turnstile. Permanecem para validação os fluxos completos de upload/download de anexos, falhas no Check, recuperação de backup e concorrência de gravações. O acesso à pasta no Drive não deve ser apresentado como prova de upload concluído.
+
 - Confirmar a identidade da conta dedicada e testar leitura/gravação na planilha real.
 - Validar a exclusividade da escrita e a recusa de um identificador de posse já removido, com as APIs reais.
 - Criar o administrador, entrar no site e criar um integrante; validar permissões, senha consultável e encerramento das sessões antigas após alteração.
@@ -64,7 +68,7 @@ Abra `/primeiro-acesso#token=TOKEN_DE_CONFIGURACAO` no site publicado. O própri
 - Enviar Check com problema, confirmar notificação e entrega real do e-mail.
 - Conferir backup privado e restaurar em uma cópia da planilha.
 
-Os testes locais simulam as APIs e não comprovam autorização ou entrega reais. Sem credenciais válidas, o site continua identificado como prévia.
+Os testes locais simulam as APIs e não substituem essas verificações em produção. Sem configurar as credenciais, o site continua identificado como prévia; credenciais inválidas são recusadas e não liberam dados de exemplo como se fossem dados reais.
 
 ## Agendamento e recuperação
 

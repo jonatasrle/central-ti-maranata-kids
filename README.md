@@ -6,7 +6,7 @@ Aplicação **Next.js**, versionada no GitHub e preparada para deploy na **Verce
 
 A Biblioteca de Materiais está pausada; seu código foi preservado atrás da chave `MATERIALS_LIBRARY_ENABLED = false`, em `lib/features.ts`. As demais áreas continuam disponíveis, com formulários, edição, filtros e navegação responsiva. Sem configurar as variáveis Google, a aplicação abre uma **prévia explicitamente identificada**: dados ilustrativos e alterações ficam apenas no navegador, sem e-mail ou upload real. Esses dados não são inseridos na planilha real.
 
-O backend operacional está em `lib/server/`, executado na Vercel, usando as APIs do Sheets, Drive e Gmail diretamente. Configure a conta dedicada seguindo [o guia](integrations/SETUP.md). Os testes automatizados usam serviços simulados; não comprovam uma integração Google ainda não configurada.
+O backend operacional está em `lib/server/`, executado na Vercel, usando as APIs do Sheets, Drive e Gmail diretamente. A autorização da conta dedicada foi conectada pelo cliente em modo Pessoal. Em 25/11/2026, foram confirmados o cadastro e login do administrador, leitura e gravação na planilha real, acesso à pasta privada de anexos e envio de um comunicado apenas ao administrador, com confirmação da API Gmail. O primeiro acesso foi desativado após o cadastro. Os testes automatizados usam serviços simulados; as demais verificações operacionais estão descritas [no guia](integrations/SETUP.md).
 
 ## Executar
 
@@ -67,7 +67,7 @@ O login usa usuário e senha próprios do site, sem login Google e sem recupera�
 
 ## Limites e pendências
 
-- O uso real depende de habilitar as APIs Sheets, Drive e Gmail, autorizar a conta dedicada e configurar as variáveis da Vercel. A publicação sem essas conexões continua em prévia.
+- A integração Google está conectada em produção. O formulário público continua bloqueado até configurar o Turnstile. Upload e abertura de anexos pelo site, alertas de Check e recuperação de backup ainda precisam da validação operacional completa.
 - Até quatro anexos por envio, somando **3 MB**, para acomodar base64 dentro do limite HTTP da Vercel. Upload em partes não está implementado.
 - A Biblioteca permanece pausada. Sua interface foi preservada, mas suas operações de servidor precisam ser implementadas antes de reativação.
 - Turnstile é obrigatório para aceitar solicitações públicas em modo conectado. Há também honeypot, limite de frequência e validação de tipo, tamanho e assinatura dos arquivos.
@@ -82,7 +82,7 @@ Nunca versione segredos nem use prefixo `NEXT_PUBLIC_` para credenciais.
 
 O administrador é criado pelo link privado `/primeiro-acesso#token=...`, protegido por `CENTRAL_SETUP_TOKEN`. Usuário, credencial e configuração são salvos na mesma transação. O primeiro acesso fica bloqueado após o cadastro inicial.
 
-A conta dedicada é **ti.mkidscg@gmail.com**. Sua autorização OAuth permite ao servidor usar as APIs; os integrantes continuam entrando com usuário e senha próprios. Para autorizar somente essa conta, o guia descreve o modo **Pessoal** do Google, sem publicação ou verificação de marca. O cliente existente é External/Testing e seu token não deve ser considerado definitivo: a migração depende de criar o novo projeto Pessoal e substituir suas credenciais na Vercel. O servidor já suporta a troca de cliente sem mudar a planilha, as pastas ou as contas da Central. A autorização usa credenciais próprias e acesso offline; o guia também mantém a alternativa local para clientes Desktop, sem pedir senhas pelo chat.
+A conta dedicada é **ti.mkidscg@gmail.com**. Sua autorização OAuth permite ao servidor usar as APIs; os integrantes continuam entrando com usuário e senha próprios. A produção usa o novo cliente em modo **Pessoal**, substituindo as credenciais anteriores de External/Testing e preservando a planilha e as pastas. A autorização usa credenciais próprias e acesso offline; o guia também mantém a alternativa local para clientes Desktop, sem pedir senhas pelo chat.
 
 No modo de prévia, senhas fictícias usadas para testar o cadastro ficam apenas na memória da sessão, sem ir para o armazenamento do navegador. A página de login pode ser consultada em `/entrar`; o acesso real depende da configuração Google e da chave de senhas.
 

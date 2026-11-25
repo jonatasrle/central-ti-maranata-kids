@@ -44,8 +44,6 @@ Referências oficiais: [públicos e restrições do modo Pessoal](https://suppor
 | `CENTRAL_SETUP_TOKEN` | Token de primeiro acesso; remover depois do cadastro |
 | `CRON_SECRET` | Segredo aleatório do cron autenticado |
 | `CENTRAL_APP_URL` | `https://central-ti-maranata-kids.vercel.app` |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Chave pública do formulário de professores |
-| `TURNSTILE_SECRET_KEY` | Chave privada do mesmo widget |
 
 Opcionais: `GOOGLE_CALENDAR_SPREADSHEET_ID`, `GOOGLE_CALENDAR_SHEET_NAME`, `TEAM_GROUP_EMAIL` e `CALENDAR_COLUMN_DATA`, `CALENDAR_COLUMN_TITULO`, `CALENDAR_COLUMN_HORARIO`, `CALENDAR_COLUMN_TI`, `CALENDAR_COLUMN_DESCRICAO`.
 
@@ -59,12 +57,12 @@ Abra `/primeiro-acesso#token=TOKEN_DE_CONFIGURACAO` no site publicado. O própri
 
 Confirmado em produção em **25/11/2026**: troca das três credenciais pelo cliente Pessoal; cadastro e login do primeiro administrador; leitura e gravação no Sheets; leitura dos metadados da pasta privada de anexos; criação de notificação para o administrador e envio pelo Gmail, com status persistido **Enviado**. O envio confirmado pela API não comprova a posição da mensagem na caixa de entrada do destinatário. `CENTRAL_SETUP_TOKEN` foi esvaziado e a configuração foi republicada para desativar o link de primeiro acesso.
 
-O formulário público aguarda Turnstile. Permanecem para validação os fluxos completos de upload/download de anexos, falhas no Check, recuperação de backup e concorrência de gravações. O acesso à pasta no Drive não deve ser apresentado como prova de upload concluído.
+O formulário público foi liberado sem CAPTCHA ou cadastro adicional em outro serviço, conforme solicitado pelo responsável. Mantém honeypot, limite de frequência no servidor, conferência de origem e validação dos campos e anexos. Permanecem para validação os fluxos completos de upload/download de anexos, falhas no Check, recuperação de backup e concorrência de gravações. O acesso à pasta no Drive não deve ser apresentado como prova de upload concluído.
 
 - Confirmar a identidade da conta dedicada e testar leitura/gravação na planilha real.
 - Validar a exclusividade da escrita e a recusa de um identificador de posse já removido, com as APIs reais.
 - Criar o administrador, entrar no site e criar um integrante; validar permissões, senha consultável e encerramento das sessões antigas após alteração.
-- Configurar Turnstile para `teacher_request`; enviar uma solicitação com anexo, confirmar o protocolo e abrir o arquivo protegido.
+- Enviar uma solicitação pública com anexo, confirmar o protocolo e abrir o arquivo protegido.
 - Enviar Check com problema, confirmar notificação e entrega real do e-mail.
 - Conferir backup privado e restaurar em uma cópia da planilha.
 

@@ -67,10 +67,10 @@ O login usa usuário e senha próprios do site, sem login Google e sem recupera�
 
 ## Limites e pendências
 
-- A integração Google está conectada em produção. O formulário público continua bloqueado até configurar o Turnstile. Upload e abertura de anexos pelo site, alertas de Check e recuperação de backup ainda precisam da validação operacional completa.
+- A integração Google está conectada em produção. O formulário público não depende de serviço externo de verificação. Upload e abertura de anexos pelo site, alertas de Check e recuperação de backup ainda precisam da validação operacional completa.
 - Até quatro anexos por envio, somando **3 MB**, para acomodar base64 dentro do limite HTTP da Vercel. Upload em partes não está implementado.
 - A Biblioteca permanece pausada. Sua interface foi preservada, mas suas operações de servidor precisam ser implementadas antes de reativação.
-- Turnstile é obrigatório para aceitar solicitações públicas em modo conectado. Há também honeypot, limite de frequência e validação de tipo, tamanho e assinatura dos arquivos.
+- O formulário público mantém honeypot, limite de frequência no servidor, conferência de origem e validação dos campos e dos arquivos. Não exige CAPTCHA nem chaves adicionais.
 - O calendário precisa do mapeamento de colunas descrito no guia; a planilha original não é alterada.
 - O cofre precisa ser escolhido e configurado; suas permissões são verificadas pelo próprio serviço.
 - Backups JSON dos dados e backups dos arquivos Drive são separados. Teste a recuperação antes do uso regular.

@@ -7,7 +7,6 @@ const response = (data: unknown, status = 200) =>
 export async function GET() {
   return response({
     configured: configured(),
-    siteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "",
   });
 }
 export async function POST(request: Request) {
@@ -37,38 +36,6 @@ export async function POST(request: Request) {
     )
       return response({ error: "Operação inválida." }, 400);
     // Identidade e autorização são conferidas no servidor da Vercel.
-    if (body.action === "publicRequest") {
-      if (!process.env.TURNSTILE_SECRET_KEY)
-        return response(
-          {
-            error:
-              "O formulário público ainda aguarda configuração de segurança.",
-          },
-          503,
-        );
-      const token = body.payload?.turnstileToken;
-      if (typeof token !== "string" || token.length > 2048)
-        return response({ error: "Conclua a verificação de segurança." }, 400);
-      const verification = (await fetch(
-        "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-        {
-          method: "POST",
-          body: new URLSearchParams({
-            secret: process.env.TURNSTILE_SECRET_KEY,
-            response: token,
-          }),
-          signal: AbortSignal.timeout(10000),
-        },
-      ).then((r) => r.json())) as any;
-      if (!verification.success || verification.action !== "teacher_request")
-        return response(
-          {
-            error:
-              "A verificação expirou. Atualize a página e tente novamente.",
-          },
-          400,
-        );
-    }
     if (body.action === "upsert" && body.collection === "members") {
       const record = body.record;
       if (!record || typeof record !== "object") return response({ error: "Integrante inválido." }, 400);

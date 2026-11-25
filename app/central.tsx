@@ -58,7 +58,6 @@ import {
   Info,
   type LucideIcon,
 } from "lucide-react";
-import Antibot from "./antibot";
 import LoginForm from "./login-form";
 import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import {
@@ -325,7 +324,6 @@ export default function Central() {
     [seed, setSeed] = useState(0),
     [publicView, setPublicView] = useState(false),
     [publicClass, setPublicClass] = useState(""),
-    [siteKey, setSiteKey] = useState(""),
     [classFilter, setClassFilter] = useState("Todas"),
     [dateFilter, setDateFilter] = useState(""),
     [priorityFilter, setPriorityFilter] = useState("Todas"),
@@ -406,7 +404,6 @@ export default function Central() {
         setPublicClass(params.get("classe") || "");
         const res = await fetch("/api/central").then((r) => r.json());
         if (cancelled) return;
-        setSiteKey(res.siteKey || "");
         if (res.configured) {
           liveConfigured = true;
           setConnected(true);
@@ -894,7 +891,6 @@ export default function Central() {
           priority: formValue(f, "priority") || "Normal",
           createdAt: new Date().toISOString(),
           website: formValue(f, "website"),
-          turnstileToken: formValue(f, "cf-turnstile-response"),
         };
         if (result.website) throw new Error("Não foi possível enviar.");
         if (publicView && mode === "live") {
@@ -919,7 +915,7 @@ export default function Central() {
       setBusy(false);
     }
   }
-  const requestForm = (publicForm = false) => (
+  const requestForm = () => (
     <form onSubmit={saveForm} className="form-body">
       <div className="form-grid">
         <Field label="Seu nome">
@@ -1021,19 +1017,10 @@ export default function Central() {
           Drive.
         </p>
       )}
-      {publicForm &&
-        mode === "live" &&
-        (siteKey ? (
-          <Antibot siteKey={siteKey} />
-        ) : (
-          <p className="error-box">
-            O formulário público está aguardando a configuração de segurança.
-          </p>
-        ))}
       <footer className="form-footer">
         <button
           className="btn primary"
-          disabled={busy || (publicForm && mode === "live" && !siteKey)}
+          disabled={busy}
           type="submit"
         >
           {busy ? <Loader2 size={17} className="spin" /> : <Send size={17} />}
@@ -3854,7 +3841,7 @@ export default function Central() {
                 </div>
                 <Printer size={24} />
               </div>
-              {requestForm(true)}
+              {requestForm()}
             </>
           )}
         </section>

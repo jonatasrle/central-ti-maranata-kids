@@ -13,15 +13,21 @@ Use esses recursos, mantendo-os privados. A Biblioteca está pausada. Nenhum dad
 
 ## Credenciais das APIs
 
-1. Na conta dedicada, crie ou selecione um projeto Google Cloud e habilite **Google Sheets API**, **Google Drive API** e **Gmail API**.
-2. Configure a tela de consentimento Google Auth para uso privado da conta dedicada. Scopes: `openid`, `userinfo.email`, `spreadsheets`, `drive` e `gmail.send`. Não é necessário conceder leitura do Gmail.
-3. Reutilize o cliente OAuth existente do tipo **Aplicativo web** no projeto **Central-TI**. Acrescente `https://developers.google.com/oauthplayground` aos URIs de redirecionamento autorizados, preservando os outros endereços.
+Somente **ti.mkidscg@gmail.com** autoriza as APIs usadas pelo servidor. Nenhuma conta Google dos integrantes é conectada ao sistema. Para essa autorização de uma única conta, o Google disponibiliza o tipo de público **Personal (Pessoal)**. Esse modo não tem publicação, verificação de marca ou expiração de teste de sete dias. Isso não elimina outras causas de revogação de tokens.
+
+1. Na conta dedicada, abra a [configuração de modo Pessoal](https://console.cloud.google.com/auth/overview/personal). Crie o projeto e um cliente **Aplicativo web**, com retorno autorizado `https://developers.google.com/oauthplayground`. O Google exige a aceitação de seus termos pelo responsável pela conta.
+2. Confira se **Google Sheets API**, **Google Drive API** e **Gmail API** estão habilitadas nesse projeto. Não é necessário conceder leitura do Gmail.
+3. Guarde o ID e o segredo do novo cliente em local protegido. O projeto **Central-TI** existente foi configurado como **External/Testing**; o Google não permite convertê-lo em Personal. É necessário um novo projeto, mas não criar outra planilha nem mover arquivos: os IDs dos recursos acima permanecem iguais, pois pertencem à mesma conta dedicada.
 4. No [OAuth Playground](https://developers.google.com/oauthplayground/), selecione **Use your own OAuth credentials**, fluxo **Server-side** e acesso **Offline**. Informe o ID e o segredo desse cliente na própria ferramenta. Solicite `openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/gmail.send`, autorize a conta dedicada e troque o código pelos tokens.
 5. Salve `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e o **Refresh token** em `GOOGLE_REFRESH_TOKEN` na Vercel somente em **Production**, como segredos. Não use o Access token nesse campo e não envie credenciais ou tokens pelo chat.
 
 Alternativa para quem optar por um cliente separado do tipo **Aplicativo para computador**: `npm run google:connect -- /caminho/cliente-oauth.json`. Esse utilitário aceita somente o JSON de cliente Desktop, usa callback local, estado aleatório e PKCE, verifica a conta dedicada e salva `.env.google.local` com acesso restrito, sem exibir tokens no terminal.
 
-O cliente precisa solicitar acesso offline. O modo de teste do consentimento Google pode expirar a autorização em sete dias; ajuste o status de publicação da aplicação para uso contínuo, respeitando as exigências mostradas pelo Google. Para este Gmail pessoal, usamos OAuth do proprietário: uma conta de serviço isolada não tem a cota pessoal de Drive necessária aos uploads.
+O cliente precisa solicitar acesso offline. **Não trate um token do projeto External/Testing como conexão definitiva**: sua autorização expira em sete dias. Valide o tipo Personal no console, autorize com o novo cliente, substitua as três variáveis Google na Vercel e publique novamente. Só desative a autorização antiga após confirmar a nova conexão. A chave das senhas, a planilha e as pastas não devem ser substituídas.
+
+O código do servidor já usa credenciais OAuth genéricas e confirma a identidade da conta dedicada após renovar o token, portanto a troca de cliente não exige mudar o login ou as regras do sistema. Para este Gmail pessoal, usamos autorização do proprietário: uma conta de serviço isolada não tem a cota pessoal de Drive necessária aos uploads. Dividir o Sheets em uma conta de serviço adicional não resolveria sozinho os acessos a Drive e Gmail.
+
+Referências oficiais: [públicos e restrições do modo Pessoal](https://support.google.com/cloud/answer/15549945?hl=en) e [configuração inicial](https://support.google.com/cloud/answer/15544987).
 
 ## Variáveis da Vercel
 

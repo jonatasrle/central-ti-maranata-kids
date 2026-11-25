@@ -82,7 +82,7 @@ Nunca versione segredos nem use prefixo `NEXT_PUBLIC_` para credenciais.
 
 O administrador é criado pelo link privado `/primeiro-acesso#token=...`, protegido por `CENTRAL_SETUP_TOKEN`. Usuário, credencial e configuração são salvos na mesma transação. O primeiro acesso fica bloqueado após o cadastro inicial.
 
-A conta dedicada é **ti.mkidscg@gmail.com**. Sua autorização OAuth permite ao servidor usar as APIs; os integrantes continuam entrando com usuário e senha próprios. O projeto usa o cliente OAuth Web existente, autorizado pelo OAuth Playground com credenciais próprias e acesso offline. O guia descreve esse fluxo e a alternativa local para clientes Desktop, sem pedir senhas pelo chat.
+A conta dedicada é **ti.mkidscg@gmail.com**. Sua autorização OAuth permite ao servidor usar as APIs; os integrantes continuam entrando com usuário e senha próprios. Para autorizar somente essa conta, o guia descreve o modo **Pessoal** do Google, sem publicação ou verificação de marca. O cliente existente é External/Testing e seu token não deve ser considerado definitivo: a migração depende de criar o novo projeto Pessoal e substituir suas credenciais na Vercel. O servidor já suporta a troca de cliente sem mudar a planilha, as pastas ou as contas da Central. A autorização usa credenciais próprias e acesso offline; o guia também mantém a alternativa local para clientes Desktop, sem pedir senhas pelo chat.
 
 No modo de prévia, senhas fictícias usadas para testar o cadastro ficam apenas na memória da sessão, sem ir para o armazenamento do navegador. A página de login pode ser consultada em `/entrar`; o acesso real depende da configuração Google e da chave de senhas.
 

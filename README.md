@@ -47,7 +47,7 @@ Interface e backend são publicados juntos a cada atualização da `main`.
 | Inventário    | Nome, SKU, quantidade e funcionamento. Sem patrimônio, série, localização ou histórico de manutenção.                                                                                                            |
 | Compras       | Material, quantidade, justificativa, aprovação e recebimento. Sem prioridade.                                                                                                                                    |
 | Credenciais   | Cofre interno com nome e senha. A equipe consulta pelo ícone de olho; o administrador cadastra e edita.                                                                                                      |
-| Integrantes   | Nome, e-mail para avisos, usuário, senha administrável, permissão, ativo/inativo; histórico de datas escaladas e presença quando há Check.                                                                                                                 |
+| Integrantes   | Nome, e-mail opcional para avisos (pode ser incluído depois), usuário, senha administrável, permissão, ativo/inativo; histórico de datas escaladas e presença quando há Check. Coordenação tem as mesmas permissões de Integrante. |
 | Notificações  | Recados, leitura por integrante, alerta consolidado por Check e fila de e-mails com novas tentativas após falhas.                                                                                                |
 | Configurações | Nome, e-mail administrativo, classes, links/QR Codes, conexões e auditoria. O menu do usuário permite editar o próprio nome, usuário de login e foto.                                                         |
 

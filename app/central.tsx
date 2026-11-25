@@ -3315,12 +3315,12 @@ export default function Central() {
                     maxLength={120}
                   />
                 </Field>
-                <Field label="E-mail para avisos">
+                <Field label="E-mail para avisos (opcional)">
                   <input
                     name="email"
                     type="email"
-                    required
                     defaultValue={r?.email}
+                    maxLength={180}
                   />
                 </Field>
                 <Field label="Usuário" hint="3 a 40 caracteres: letras sem acentos, números, ponto, hífen ou sublinhado.">

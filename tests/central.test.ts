@@ -317,6 +317,23 @@ test("edição sem nova senha preserva a credencial", async () => {
     await (await context.upsert("members", { ...tables.members[1], name: "Novo nome" }, tables.members[0]));
     assert.equal(tables.credentials[1].passwordCiphertext, cipher);
 });
+test("usuários podem ficar sem e-mail e recebê-lo depois sem alterar o acesso", async () => {
+    const { context, tables } = backend();
+    const encrypted = encryptPassword("SenhaOutro123", Buffer.alloc(32, 7));
+    for (const [id, email] of [["novo1", ""], ["novo2", undefined]]) {
+        await context.upsert("members", { id, name: id, username: id, email,
+            role: "Integrante", active: true, passwordCiphertext: encrypted }, tables.members[0]);
+        assert.equal(tables.members.find((m: any) => m.id === id).email, "");
+    }
+    const session = context.login({ username: "novo1", password: "SenhaOutro123", requestKey: "email-opcional" }).token;
+    const credential = { ...tables.credentials.find((c: any) => c.id === "novo1") };
+    await context.upsert("members", { ...tables.members.find((m: any) => m.id === "novo1"), email: " NOVO@EXAMPLE.COM " }, tables.members[0]);
+    assert.equal(tables.members.find((m: any) => m.id === "novo1").email, "novo@example.com");
+    assert.deepEqual(tables.credentials.find((c: any) => c.id === "novo1"), credential);
+    assert.equal(context.memberFor(session).id, "novo1");
+    await assert.rejects(context.upsert("members", { ...tables.members.find((m: any) => m.id === "novo2"), email: "novo@example.com" }, tables.members[0]), /E-mail já cadastrado/);
+    await assert.rejects(context.upsert("members", { ...tables.members.find((m: any) => m.id === "novo2"), email: "inválido" }, tables.members[0]), /Confira o cadastro/);
+});
 test("primeiro acesso é atômico, de uso único e não substitui integrantes", () => {
     const { context, tables } = backend();
     const input = { username: "Jonatas", email: "a@example.com", passwordCiphertext: encryptPassword("Inicial123!", Buffer.alloc(32, 7)) };

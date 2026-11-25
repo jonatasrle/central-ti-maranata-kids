@@ -60,6 +60,7 @@ import {
 } from "lucide-react";
 import Antibot from "./antibot";
 import LoginForm from "./login-form";
+import PublicLinks from "./public-links";
 import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import {
   initialState,
@@ -3860,6 +3861,7 @@ export default function Central() {
         </section>
         <footer className="public-footer">
           Central T.I. · Maranata Kids Campo Grande
+          <PublicLinks />
         </footer>
         {toast && (
           <div className="toast" role="status">

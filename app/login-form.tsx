@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { KeyRound, Loader2 } from "lucide-react";
+import PublicLinks from "./public-links";
 export default function LoginForm({ onSuccess, message = "" }: { onSuccess?: () => Promise<void>; message?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(message);
@@ -34,6 +35,7 @@ export default function LoginForm({ onSuccess, message = "" }: { onSuccess?: () 
           </button>
         </form>
         <small className="hint">Se precisar recuperar o acesso, fale com o administrador.</small>
+        <PublicLinks />
       </section>
     </main>
   );

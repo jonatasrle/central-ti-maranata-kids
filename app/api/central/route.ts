@@ -1,4 +1,4 @@
-import { configured, googleCall } from "../../../lib/google-bridge";
+import { configured, centralCall } from "../../../lib/central-server";
 import { encryptPassword, validPassword } from "../../../lib/passwords";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
       ].includes(body.action)
     )
       return response({ error: "Operação inválida." }, 400);
-    // Identity and authorization are checked against the opaque, HttpOnly session in Apps Script.
+    // Identidade e autorização são conferidas no servidor da Vercel.
     if (body.action === "publicRequest") {
       if (!process.env.TURNSTILE_SECRET_KEY)
         return response(
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
         record.passwordCiphertext = encryptPassword(password);
       }
     }
-    const result = await googleCall(
+    const result = await centralCall(
       body.action,
       body.payload,
       body.collection,

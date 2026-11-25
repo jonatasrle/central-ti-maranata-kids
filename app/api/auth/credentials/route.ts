@@ -1,4 +1,4 @@
-import { googleCall } from "../../../../lib/google-bridge";
+import { centralCall } from "../../../../lib/central-server";
 import { decryptPassword } from "../../../../lib/passwords";
 export const runtime = "nodejs";
 const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
@@ -7,8 +7,8 @@ export async function POST(request: Request) {
   try {
     const { memberId } = await request.json();
     if (typeof memberId !== "string" || memberId.length > 150) return reply({ error: "Integrante inválido." }, 400);
-    // Apps Script checks the actual session and administrator role before returning any credential.
-    const result = await googleCall("credentialGet", { memberId });
+    // A consulta exige uma sessão ativa de administrador, validada no servidor.
+    const result = await centralCall("credentialGet", { memberId });
     if (result.error) return reply({ error: result.error }, result.code || 403);
     return reply({ password: decryptPassword(result.passwordCiphertext) });
   } catch {

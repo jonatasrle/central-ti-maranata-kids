@@ -1,91 +1,65 @@
-# Conectar a conta da secretaria
+# Conexão direta ao Google
 
-A Central permanece em prévia até concluir esta configuração. Use a conta Google dedicada ao sistema como proprietária do Apps Script, planilha, pastas, backups e envio de avisos. Os integrantes entram com usuário e senha próprios do site e não precisam autenticar uma conta Google.
+O backend roda na Vercel. Ele acessa diretamente Sheets, Drive e Gmail, usando a conta dedicada **ti.mkidscg@gmail.com**. A autorização Google é apenas da infraestrutura; os integrantes usam usuário e senha próprios do site.
 
-## 1. Planilha e pastas
+## Recursos já criados
 
-Na conta dedicada **ti.mkidscg@gmail.com**, a função `prepareCentralInfrastructure` de `Setup.gs` cria uma pasta privada da Central, uma planilha operacional e as pastas **Anexos da Central** e **Backups**. Ela guarda os IDs nas propriedades do script e pode ser reexecutada sem recriar recursos já configurados. A Biblioteca de Materiais está pausada e não exige uma pasta agora. Caso seja reativada, use uma pasta de Materiais separada da de Anexos, sem aninhamento.
+- Pasta privada da Central: `18kcwGAtKkW9_5tU9RqPnjaOKSJIbh3B_`.
+- Planilha operacional: `11JCMDU3miUu2v58-ls_wH2qlIX4Uv-KhqQlnpM3pxxg`.
+- Anexos da Central: `1lx66kZpZtODQlI0BD2LBZ5LDbNC-BSul`.
+- Backups: `10uEy5C2d7pK6N17byVXvCMISRkrOjRLY`.
 
-## 2. Apps Script
+Use esses recursos, mantendo-os privados. A Biblioteca está pausada. Nenhum dado ilustrativo será inserido na base.
 
-O projeto **Central T.I. · Maranata Kids Campo Grande** foi criado na conta dedicada. ID: `1bRQkmc05g-h5FYFHPwVs6zy-fglslx2jGpvCNARywLsBk1dKOdIUf1oC`. Use esse projeto; não crie outro ao retomar a configuração. Copie `Code.gs` e `Setup.gs` (podem ficar juntos no mesmo arquivo) e, na exibição do manifesto, `appsscript.json`. Execute `prepareCentralInfrastructure` para preparar os recursos; depois configure o acesso inicial e execute `initializeCentral`.
+## Credenciais das APIs
 
-Antes da primeira implantação, execute `npm run auth:setup` em um terminal. Informe o usuário e a senha iniciais do administrador. O assistente fornecerá `CENTRAL_PASSWORD_KEY` para a Vercel e `ADMIN_USERNAME` / `ADMIN_PASSWORD_ENCRYPTED` para o Apps Script. A senha original não é impressa nem salva pelo assistente.
+1. Na conta dedicada, crie ou selecione um projeto Google Cloud e habilite **Google Sheets API**, **Google Drive API** e **Gmail API**.
+2. Configure a tela de consentimento Google Auth para uso privado da conta dedicada. Scopes: `openid`, `userinfo.email`, `spreadsheets`, `drive` e `gmail.send`. Não é necessário conceder leitura do Gmail.
+3. Crie um cliente OAuth do tipo **Aplicativo para computador** e baixe seu JSON para um local privado, fora do repositório.
+4. Execute `npm run google:connect -- /caminho/cliente-oauth.json` no seu computador. O utilitário usa callback local, estado aleatório e PKCE, verifica a conta dedicada e salva `.env.google.local` com acesso restrito, sem exibir tokens no terminal.
+5. Importe as variáveis desse arquivo na Vercel somente em **Production**, como segredos. Não envie o JSON ou o arquivo de variáveis pelo chat.
 
-Alternativamente, para uma base nova, configure `CENTRAL_PASSWORD_KEY` (32 bytes em base64) e `CENTRAL_SETUP_TOKEN` (32 bytes em base64url) como segredos de produção na Vercel. Execute `prepareCentralConnection` para gerar o segredo da ponte sem sobrescrever um existente. Depois de publicar e conectar o Apps Script, abra `/primeiro-acesso#token=TOKEN_DE_CONFIGURACAO` para o administrador definir pessoalmente o primeiro usuário e senha. O fragmento é removido da barra de endereço e não é enviado ao servidor ao abrir a página. A API exige o token, a ponte exige seu segredo, e o backend bloqueia novas configurações assim que existir qualquer acesso ou integrante. Remova `CENTRAL_SETUP_TOKEN` da Vercel após concluir o primeiro cadastro.
+O cliente precisa solicitar acesso offline. O modo de teste do consentimento Google pode expirar a autorização em sete dias; ajuste o status de publicação da aplicação para uso contínuo, respeitando as exigências mostradas pelo Google. Para este Gmail pessoal, usamos OAuth do proprietário: uma conta de serviço isolada não tem a cota pessoal de Drive necessária aos uploads.
 
-Infraestrutura criada em 24/11/2026: pasta `18kcwGAtKkW9_5tU9RqPnjaOKSJIbh3B_`; planilha `11JCMDU3miUu2v58-ls_wH2qlIX4Uv-KhqQlnpM3pxxg`. As pastas de anexos e backups são filhas da pasta da Central, com IDs nas propriedades do projeto.
+## Variáveis da Vercel
 
-Para uma nova configuração de um sistema já existente, execute o assistente com a chave atual em `CENTRAL_PASSWORD_KEY`; não substitua a chave usada pelas credenciais existentes.
+| Variável | Uso |
+| --- | --- |
+| `GOOGLE_ACCOUNT_EMAIL` | `ti.mkidscg@gmail.com`, conferida após cada renovação do token |
+| `GOOGLE_CLIENT_ID` | Cliente OAuth |
+| `GOOGLE_CLIENT_SECRET` | Segredo do cliente |
+| `GOOGLE_REFRESH_TOKEN` | Autorização offline da conta dedicada |
+| `GOOGLE_SPREADSHEET_ID` | Planilha acima |
+| `GOOGLE_ATTACHMENTS_FOLDER_ID` | ID da pasta Anexos da Central |
+| `GOOGLE_BACKUP_FOLDER_ID` | ID da pasta Backups |
+| `CENTRAL_PASSWORD_KEY` | Chave existente das senhas; não substituir |
+| `CENTRAL_SETUP_TOKEN` | Token de primeiro acesso; remover depois do cadastro |
+| `CRON_SECRET` | Segredo aleatório do cron autenticado |
+| `CENTRAL_APP_URL` | `https://central-ti-maranata-kids.vercel.app` |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Chave pública do formulário de professores |
+| `TURNSTILE_SECRET_KEY` | Chave privada do mesmo widget |
 
-Em Configurações do projeto → Propriedades do script, defina:
+Opcionais: `GOOGLE_CALENDAR_SPREADSHEET_ID`, `GOOGLE_CALENDAR_SHEET_NAME`, `TEAM_GROUP_EMAIL` e `CALENDAR_COLUMN_DATA`, `CALENDAR_COLUMN_TITULO`, `CALENDAR_COLUMN_HORARIO`, `CALENDAR_COLUMN_TI`, `CALENDAR_COLUMN_DESCRICAO`.
 
-| Propriedade               | Valor                                                       |
-| ------------------------- | ----------------------------------------------------------- |
-| `SPREADSHEET_ID`          | Planilha operacional                                        |
-| `CENTRAL_SCRIPT_SECRET`   | Segredo aleatório de pelo menos 32 bytes; o mesmo da Vercel |
-| `ADMIN_EMAIL`             | E-mail do Jônatas para avisos e identificação do primeiro administrador |
-| `ADMIN_USERNAME`          | Usuário inicial fornecido pelo assistente `auth:setup` |
-| `ADMIN_PASSWORD_ENCRYPTED` | Senha inicial criptografada fornecida pelo assistente |
-| `MATERIALS_FOLDER_ID`     | Opcional enquanto pausada; pasta autorizada ao reativar a Biblioteca |
-| `ATTACHMENTS_FOLDER_ID`   | Pasta separada de anexos                                    |
-| `BACKUP_FOLDER_ID`        | Pasta dos backups JSON                                      |
-| `APP_URL`                 | URL de produção da Central                                  |
-| `TEAM_GROUP_EMAIL`        | Opcional: grupo do T.I. para comunicados gerais             |
-| `CALENDAR_SPREADSHEET_ID` | Opcional: planilha de calendário existente                  |
-| `CALENDAR_SHEET_NAME`     | Nome da aba de calendário                                   |
+Após salvar variáveis, faça redeploy da versão atual. As tabelas ausentes são criadas por um único lote da API, sem apagar dados existentes. Cada entidade mantém o formato `id`, `dados_json`, `atualizado_em`. Não edite a aba técnica temporária `_CentralWriteLock`.
 
-Gere um segredo com `openssl rand -base64 32`; não o salve em arquivos versionados.
+## Primeiro administrador
 
-Execute **initializeCentral** e autorize os acessos na conta da secretaria. A função cria as abas ausentes, o primeiro administrador com seu acesso por usuário/senha, processamento de e-mails a cada cinco minutos e backup semanal. Reexecutar não apaga registros existentes. Confira os acessos Google declarados no manifesto antes de autorizar.
+Abra `/primeiro-acesso#token=TOKEN_DE_CONFIGURACAO` no site publicado. O próprio administrador define usuário e senha. O fragmento é removido da barra de endereço. A API exige o token, e o backend recusa o procedimento assim que houver qualquer integrante ou credencial. Os três registros iniciais são gravados atomicamente. Remova `CENTRAL_SETUP_TOKEN` após concluir e publique novamente.
 
-Use **Implantar → Nova implantação → Aplicativo da Web**. Execute como a conta da secretaria e permita acesso a qualquer pessoa. O endpoint continua exigindo o segredo compartilhado em todas as operações; ações internas também exigem sessão e autorização. Essa configuração permite receber pedidos públicos sem uma conta Google do professor.
+## Validação operacional
 
-Copie a URL `/exec`. Ao atualizar o código, publique uma nova versão da implantação. A aba `AcessosUsuarios` guarda somente senhas criptografadas; ela não é exposta nas respostas normais do site. Reexecutar `initializeCentral` preserva senhas já cadastradas.
+- Confirmar a identidade da conta dedicada e testar leitura/gravação na planilha real.
+- Validar a exclusividade da escrita e a recusa de um identificador de posse já removido, com as APIs reais.
+- Criar o administrador, entrar no site e criar um integrante; validar permissões, senha consultável e encerramento das sessões antigas após alteração.
+- Configurar Turnstile para `teacher_request`; enviar uma solicitação com anexo, confirmar o protocolo e abrir o arquivo protegido.
+- Enviar Check com problema, confirmar notificação e entrega real do e-mail.
+- Conferir backup privado e restaurar em uma cópia da planilha.
 
-## 3. Vercel
+Os testes locais simulam as APIs e não comprovam autorização ou entrega reais. Sem credenciais válidas, o site continua identificado como prévia.
 
-O projeto existente na Vercel está conectado a `jonatasrle/central-ti-maranata-kids`, com preset Next.js e Node.js 22. A branch `main` publica automaticamente. A configuração abaixo será feita nesse mesmo projeto.
+## Agendamento e recuperação
 
-Configure em Settings → Environment Variables:
+O cron da Vercel chama `/api/cron` diariamente às 06:00 UTC (03:00 em São Paulo), com `Authorization: Bearer CRON_SECRET`. No Hobby, a execução pode ocorrer dentro da hora programada. O envio de avisos é iniciado em segundo plano logo após serem salvos; o cron é a retentativa diária e também gera o backup semanal. Pode haver duplicata de e-mail se a função parar após enviar e antes de confirmar.
 
-- `CENTRAL_SCRIPT_URL`: URL `/exec`.
-- `CENTRAL_SCRIPT_SECRET`: segredo igual ao do Apps Script.
-- `CENTRAL_PASSWORD_KEY`: chave base64 fornecida pelo assistente, como variável protegida do servidor.
-- `NEXT_PUBLIC_TURNSTILE_SITE_KEY`: chave pública de um widget Turnstile para o domínio do site.
-- `TURNSTILE_SECRET_KEY`: chave secreta do mesmo widget, somente no servidor.
-
-Cadastre o domínio no Turnstile. A ação validada é `teacher_request`. O formulário público conectado fica fechado sem essa proteção configurada. Faça redeploy após configurar as variáveis.
-
-## 4. Primeiro acesso
-
-Entre com `ADMIN_USERNAME` e a senha definida no assistente. Cadastre os integrantes, seus usuários, senhas e e-mails para avisos, classes reais, endereço do cofre e e-mail dos alertas. As classes e escalas de exemplo não entram na planilha. Peça as disponibilidades e publique a escala. Links e QR Codes por classe ficam em Configurações.
-
-## 5. Calendário existente
-
-O backend apenas lê a aba. Cabeçalhos padrão: `data`, `titulo`, `horario`, `ti`, `descricao`. Data e título são obrigatórios. Para preservar os cabeçalhos atuais, configure propriedades `CALENDAR_COLUMN_DATA`, `CALENDAR_COLUMN_TITULO`, `CALENDAR_COLUMN_HORARIO`, `CALENDAR_COLUMN_TI` e `CALENDAR_COLUMN_DESCRICAO` com os nomes reais.
-
-A comparação ignora maiúsculas/minúsculas. Use células de data ou textos `AAAA-MM-DD`. A coluna `ti` aceita checkbox verdadeiro ou `Sim`.
-
-## 6. Teste operacional
-
-1. Entre com usuário e senha como administrador. Cadastre um integrante com usuário e senha próprios; confirme o login dele, a consulta da senha pelo administrador e a recusa dessa consulta para um integrante comum.
-2. Envie um pedido público com anexo e confirme protocolo e registro.
-3. Confirme que a Biblioteca não aparece e que anexos de pedidos e Checks continuam acessíveis apenas a integrantes autorizados. Ao reativar Materiais, teste também a restrição à pasta autorizada.
-4. Envie um Check de teste como administrador, com defeito e falha de internet. Deve haver um alerta consolidado e uma entrada na fila de e-mails.
-5. Execute `processEmailQueue` e confirme a entrega real. Falhas ficam registradas e são reenviadas pelo gatilho.
-6. Confirme um backup JSON e teste a restauração em uma cópia da planilha.
-
-Os testes do repositório usam serviços simulados. Login, entrega real de e-mail e permissões Google só podem ser comprovados após configurar a conta da secretaria.
-
-## 7. Recuperação
-
-Antes de restaurar, faça uma cópia da planilha. Cada chave do JSON corresponde à aba em `TABLES`; restaure linhas como `id`, `JSON.stringify(registro)` e data de atualização, primeiro em uma planilha de teste. Valide os vínculos em um projeto Apps Script separado antes de substituir a base operacional. Sessões e tickets de login são descartáveis e ficam fora dos backups. As senhas criptografadas ficam no backup, e a chave da Vercel deve ser guardada separadamente.
-
-O JSON contém IDs/metadados, não os bytes dos arquivos. Mantenha cópias e recuperação das pastas Drive separadamente. O backup semanal só grava se `BACKUP_FOLDER_ID` estiver definido.
-
-## Administração dos acessos
-
-Em **Gestão → Integrantes**, o administrador define usuário e senha e pode usar **Consultar senha atual**. O campo **Nova senha** em branco mantém a senha existente. Alterar senha, usuário, permissão ou situação encerra as sessões anteriores do integrante. Não há botão de esqueci a senha nem envio de códigos de login por e-mail.
-
-Ao migrar de uma implantação antiga com códigos por e-mail, atualize o Apps Script e configure a chave antes de liberar a nova versão do site. O administrador inicial é configurado pelo assistente; os demais integrantes existentes recebem usuário e senha pelo painel. Registros operacionais e a planilha antiga de códigos não são apagados.
+Os backups incluem dados operacionais e senhas cifradas, excluem sessões e limites temporários, e precisam da chave `CENTRAL_PASSWORD_KEY` preservada separadamente. O JSON guarda metadados dos anexos; mantenha também recuperação dos arquivos no Drive. Antes de restaurar, copie a planilha e teste em uma base separada. O código e as configurações ficam no GitHub e são publicados juntos pela Vercel.

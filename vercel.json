@@ -1,5 +1,6 @@
 {
   "framework": "nextjs",
   "regions": ["gru1"],
-  "functions": { "app/api/**/*.ts": { "maxDuration": 60 } }
+  "functions": { "app/api/**/*.ts": { "maxDuration": 60 } },
+  "crons": [{ "path": "/api/cron", "schedule": "0 6 * * *" }]
 }

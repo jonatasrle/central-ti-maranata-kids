@@ -28,6 +28,7 @@ import {
   X,
   Check,
   CheckCircle2,
+  XCircle,
   Circle,
   AlertCircle,
   Download,
@@ -1786,6 +1787,16 @@ export default function Central() {
       )}
     </>
   );
+  async function updateRequestStatus(row: Row, status: "Concluída" | "Cancelada") {
+    if (busy || row.status === status) return;
+    setBusy(true);
+    try {
+      if (await commit("requests", { ...row, status }))
+        message(status === "Concluída" ? "Solicitação concluída." : "Solicitação cancelada.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const renderRequests = () => (
     <section className="panel">
       <div className="section-head">
@@ -1871,7 +1882,7 @@ export default function Central() {
               <th>IMPRESSÃO</th>
               <th>DATA</th>
               <th>STATUS</th>
-              <th />
+              <th><span className="visually-hidden">Ações</span></th>
             </tr>
           </thead>
           <tbody>
@@ -1920,13 +1931,33 @@ export default function Central() {
                     </Badge>
                   </td>
                   <td>
-                    <button
-                      className="icon-button"
-                      aria-label={"Abrir pedido " + r.id}
-                      onClick={() => formModal("request-detail", r)}
-                    >
-                      <ChevronRight size={18} />
-                    </button>
+                    <div className="request-row-actions">
+                      <button
+                        className="icon-button request-complete"
+                        aria-label={"Concluir solicitação " + r.id}
+                        title="Concluir solicitação"
+                        disabled={busy || r.status === "Concluída"}
+                        onClick={() => updateRequestStatus(r, "Concluída")}
+                      >
+                        <CheckCircle2 size={20} />
+                      </button>
+                      <button
+                        className="icon-button request-cancel"
+                        aria-label={"Cancelar solicitação " + r.id}
+                        title="Cancelar solicitação"
+                        disabled={busy || r.status === "Cancelada"}
+                        onClick={() => updateRequestStatus(r, "Cancelada")}
+                      >
+                        <XCircle size={20} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={"Abrir pedido " + r.id}
+                        onClick={() => formModal("request-detail", r)}
+                      >
+                        <ChevronRight size={18} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

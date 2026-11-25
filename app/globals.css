@@ -413,6 +413,13 @@ code {
   background: #edf3fa;
   color: var(--navy);
 }
+.request-row-actions { display: flex; align-items: center; gap: 6px; }
+.request-row-actions .icon-button { width: 40px; height: 40px; }
+.request-row-actions .request-complete { color: #23804d; background: #edf8ef; }
+.request-row-actions .request-complete:hover { background: #d9f0df; }
+.request-row-actions .request-cancel { color: #b8463e; background: #fff0eb; }
+.request-row-actions .request-cancel:hover { background: #ffe0d7; }
+.request-row-actions .icon-button:disabled { opacity: .4; cursor: default; }
 .notification-button {
   position: relative;
 }

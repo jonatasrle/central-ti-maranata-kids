@@ -23,20 +23,6 @@ Alternativa para quem optar por um cliente separado do tipo **Aplicativo para co
 
 O cliente precisa solicitar acesso offline. O modo de teste do consentimento Google pode expirar a autorização em sete dias; ajuste o status de publicação da aplicação para uso contínuo, respeitando as exigências mostradas pelo Google. Para este Gmail pessoal, usamos OAuth do proprietário: uma conta de serviço isolada não tem a cota pessoal de Drive necessária aos uploads.
 
-### Branding e publicação no Google
-
-O Google exige uma página pública que descreva o aplicativo e páginas reais de privacidade e termos para aplicativos externos em produção. Estas páginas estão disponíveis sem login:
-
-| Campo no Branding | Endereço |
-| --- | --- |
-| Página inicial do aplicativo | `https://central-ti-maranata-kids.vercel.app/sobre` |
-| Política de Privacidade | `https://central-ti-maranata-kids.vercel.app/privacidade` |
-| Termos de Serviço | `https://central-ti-maranata-kids.vercel.app/termos` |
-
-Use o nome **Central T.I. · Maranata Kids Campo Grande** e o e-mail dedicado como contato e suporte. Cadastre o domínio correspondente conforme a validação do console. Se o Google exigir comprovação de propriedade, conclua-a com a conta responsável pelo projeto; a existência das páginas não substitui essa verificação. Links entre as páginas também estão disponíveis no login e no formulário público.
-
-Salvar o Branding, publicar o aplicativo em **Público-alvo** e verificar a marca ou os escopos são etapas distintas. Não prometa a liberação apenas pelo preenchimento de URLs: confira os avisos específicos do projeto. Após sair do modo de teste, gere nova autorização offline e substitua o refresh token de teste na Vercel, publicando novamente.
-
 ## Variáveis da Vercel
 
 | Variável | Uso |

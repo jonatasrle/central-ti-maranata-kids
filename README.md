@@ -84,8 +84,6 @@ O administrador é criado pelo link privado `/primeiro-acesso#token=...`, proteg
 
 A conta dedicada é **ti.mkidscg@gmail.com**. Sua autorização OAuth permite ao servidor usar as APIs; os integrantes continuam entrando com usuário e senha próprios. O projeto usa o cliente OAuth Web existente, autorizado pelo OAuth Playground com credenciais próprias e acesso offline. O guia descreve esse fluxo e a alternativa local para clientes Desktop, sem pedir senhas pelo chat.
 
-As páginas públicas `/sobre`, `/privacidade` e `/termos` descrevem o sistema e seu tratamento de dados, com links no login e no formulário público. Use seus endereços reais nos campos correspondentes do Google Auth Platform; a publicação e eventuais verificações de domínio, marca e escopos seguem as exigências do Google.
-
 No modo de prévia, senhas fictícias usadas para testar o cadastro ficam apenas na memória da sessão, sem ir para o armazenamento do navegador. A página de login pode ser consultada em `/entrar`; o acesso real depende da configuração Google e da chave de senhas.
 
 A chave `CENTRAL_PASSWORD_KEY` é necessária para consultar e validar as senhas existentes. Mantenha uma cópia protegida separada dos backups da planilha. Não troque a chave de um sistema em uso sem migrar as credenciais.

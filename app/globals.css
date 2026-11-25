@@ -3458,3 +3458,34 @@ tbody tr:hover {
 .credential-consult { display: grid; gap: 14px; padding: 15px; background: #e9f2fa; border: 1px solid #bbd1e2; border-radius: 13px; }
 .credential-consult .field { margin-bottom: 0; }
 .member-username { color: #3b5872; }
+
+.avatar { overflow: hidden; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.kids-account { position: relative; z-index: 70; }
+.kids-user-menu { position: absolute; right: 0; top: calc(100% + 12px); width: 238px; max-width: calc(100vw - 32px); padding: 8px; border: 2px solid #c4d6e6; border-radius: 16px; background: #fffdf7; box-shadow: 5px 7px 0 #17396f15, 0 12px 30px #17396f19; color: #254466; }
+.kids-user-menu button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 13px 12px; border-radius: 10px; text-align: left; font-size: .875rem; }
+.kids-user-menu button:hover, .kids-user-menu button:focus-visible { background: #e5f2fa; }
+.kids-user-menu button:last-child { border-top: 1px solid #e0e7ed; margin-top: 5px; }
+.profile-photo-editor { display: flex; align-items: center; gap: 22px; padding: 8px 0 24px; }
+.profile-photo-editor .avatar { width: 96px; height: 96px; border: 3px solid #bfd5e6; font-size: 28px; }
+.profile-photo-editor .hint { margin: 10px 0; }
+.photo-picker { position: relative; cursor: pointer; }
+.photo-picker:focus-within { outline: 3px solid #2a8cff; outline-offset: 3px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.paper-field { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.paper-field .field { margin: 0; }
+.vault-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-bottom: 20px; }
+.vault-entry { padding: 22px; border-top: 5px solid #20b6e9; }
+.vault-entry:nth-child(even) { border-top-color: #ff9452; }
+.vault-entry-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.vault-entry-heading h2 { margin: 0; flex: 1; overflow-wrap: anywhere; font-size: 1.1rem; }
+.vault-entry-icon { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; flex-shrink: 0; background: #deeffa; border-radius: 12px; color: #285a78; }
+.vault-secret { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 5px 8px; border: 1px solid #bed1e1; background: #f8fbfe; border-radius: 11px; }
+.vault-secret input:not([type="checkbox"]):not([type="radio"]):not([type="file"]) { width: 100%; min-width: 0; flex: 1; border: 0; background: transparent; font-size: 1rem; }
+.vault-secret .icon-button { flex-shrink: 0; width: 40px; height: 40px; }
+.secret-editor > label { display: block; font-size: .875rem; font-weight: 650; margin-bottom: 7px; }
+@media (max-width: 680px) {
+  .vault-grid { grid-template-columns: 1fr; }
+  .profile-photo-editor { gap: 16px; }
+  .profile-photo-editor .avatar { width: 76px; height: 76px; }
+}

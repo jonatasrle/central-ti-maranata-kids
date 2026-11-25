@@ -73,3 +73,11 @@ Os testes locais simulam as APIs e não substituem essas verificações em produ
 O cron da Vercel chama `/api/cron` diariamente às 06:00 UTC (03:00 em São Paulo), com `Authorization: Bearer CRON_SECRET`. No Hobby, a execução pode ocorrer dentro da hora programada. O envio de avisos é iniciado em segundo plano logo após serem salvos; o cron é a retentativa diária e também gera o backup semanal. Pode haver duplicata de e-mail se a função parar após enviar e antes de confirmar.
 
 Os backups incluem dados operacionais e senhas cifradas, excluem sessões e limites temporários, e precisam da chave `CENTRAL_PASSWORD_KEY` preservada separadamente. O JSON guarda metadados dos anexos; mantenha também recuperação dos arquivos no Drive. Antes de restaurar, copie a planilha e teste em uma base separada. O código e as configurações ficam no GitHub e são publicados juntos pela Vercel.
+
+## Cofre, perfil e papel personalizado
+
+A nova aba `CofreCredenciais` é criada automaticamente pela aplicação, sem limpar as abas existentes. O administrador cadastra nome e senha; integrantes ativos podem consultar a senha pelo olho. A senha não é incluída no bootstrap nem gravada no histórico em texto aberto. Sua cifra usa um contexto distinto das senhas de login e a chave existente `CENTRAL_PASSWORD_KEY`, que não deve ser substituída.
+
+Fotos de perfil são miniaturas JPEG guardadas no JSON do integrante, sem uma integração adicional de arquivos. O próprio integrante pode alterar nome, usuário e foto pelo menu da conta. A alteração de usuário preserva a sessão em uso e encerra suas outras sessões, sem alterar a senha ou as permissões.
+
+Pedidos com `paper: "Outro"` exigem o campo `paperOther`. A interface solicita o texto e o servidor valida antes de gravar. Pedidos antigos e alterações de status continuam compatíveis.

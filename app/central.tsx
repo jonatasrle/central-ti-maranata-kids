@@ -39,7 +39,6 @@ import {
   RefreshCw,
   ExternalLink,
   ChevronDown,
-  LogOut,
   ShieldCheck,
   Mail,
   Wifi,
@@ -59,6 +58,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import LoginForm from "./login-form";
+import Avatar from "./avatar";
+import UserMenu from "./user-menu";
+import ProfileForm, { type ProfileValues } from "./profile-form";
+import PaperField from "./paper-field";
+import VaultPanel from "./vault-panel";
+import SecretInput from "./secret-input";
 import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import {
   initialState,
@@ -143,7 +148,7 @@ const descriptions: Record<NavId, string> = {
   calendar: "Eventos do calendário do Kids.",
   inventory: "Equipamentos e materiais: SKU, quantidade e funcionamento.",
   purchases: "Solicitações de compra, aprovação e recebimento.",
-  credentials: "Acesso ao cofre de credenciais da equipe.",
+  credentials: "Nomes e senhas dos equipamentos e serviços da equipe.",
   members: "Cadastro, permissões e histórico de escalas dos integrantes.",
   notices: "Comunicados e alertas da equipe.",
   settings: "Usuários, classes, permissões e integrações.",
@@ -157,26 +162,6 @@ function uid() {
     "",
   );
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-function Avatar({ name, small = false }: { name: string; small?: boolean }) {
-  return (
-    <span
-      className={"avatar " + (small ? "small" : "")}
-      style={
-        {
-          "--avatar": ["#e5ecfa", "#fff0e5", "#e7f1de", "#e2f3fc"][
-            (name.charCodeAt(0) || 0) % 4
-          ],
-        } as any
-      }
-    >
-      {name
-        .split(" ")
-        .map((x) => x[0])
-        .slice(0, 2)
-        .join("")}
-    </span>
-  );
 }
 function Badge({
   children,
@@ -332,6 +317,7 @@ export default function Central() {
     [protocol, setProtocol] = useState(""),
     [pchMember, setPchMember] = useState("m0");
   const previewPasswords = useRef(new Map<string, string>());
+  const previewVaultPasswords = useRef(new Map<string, string>());
   const [revealedPassword, setRevealedPassword] = useState("");
   useEffect(() => { if (modal?.kind !== "member") setRevealedPassword(""); }, [modal?.kind]);
   const managementRef = useRef<HTMLDivElement>(null);
@@ -378,7 +364,7 @@ export default function Central() {
     const json = await res.json();
     if (res.status === 401) {
       setLogin(true);
-      throw new Error("Entre com seu e-mail para acessar a Central.");
+      throw new Error("Entre com seu usuário para acessar a Central.");
     }
     if (!res.ok || json.error)
       throw new Error(json.error || "Não foi possível concluir.");
@@ -423,6 +409,7 @@ export default function Central() {
           if (saved) {
             try {
               const parsed = JSON.parse(saved);
+              parsed.vault ??= [];
               if (
                 Object.keys(initialState()).every((k) =>
                   Array.isArray(parsed[k]),
@@ -448,7 +435,7 @@ export default function Central() {
           setLogin(true);
           if (
             (e as Error).message !==
-            "Entre com seu e-mail para acessar a Central."
+            "Entre com seu usuário para acessar a Central."
           )
             setLoginError((e as Error).message);
         }
@@ -519,6 +506,11 @@ export default function Central() {
           const { password: _password, passwordCiphertext: _ciphertext, ...safeRow } = row;
           row = { ...safeRow, hasPassword: previewPasswords.current.has(row.id) || !!safeRow.hasPassword };
         }
+        if (collection === "vault") {
+          if (typeof row.password === "string" && row.password) previewVaultPasswords.current.set(row.id, row.password);
+          const { password: _password, secretCiphertext: _ciphertext, ...safeRow } = row;
+          row = { ...safeRow, hasPassword: previewVaultPasswords.current.has(row.id) || !!safeRow.hasPassword };
+        }
         setData((d) => {
           let notices = d.notices;
           if (collection === "checks" && (row.issues || []).length) {
@@ -587,6 +579,20 @@ export default function Central() {
   }
   function findName(id: string) {
     return data.members.find((m) => m.id === id)?.name || "Integrante removido";
+  }
+  function findAvatar(id: string) {
+    return data.members.find((m) => m.id === id)?.avatar || "";
+  }
+  async function saveProfile(values: ProfileValues) {
+    if (mode === "live") {
+      await call("profileUpdate", values);
+      await reload();
+    } else {
+      if (data.members.some(member => member.id !== currentUser && member.username === values.username)) throw new Error("Usuário já cadastrado.");
+      setData(current => ({ ...current, members: current.members.map(member => member.id === currentUser ? { ...member, ...values } : member) }));
+    }
+    setModal(null);
+    message("Perfil atualizado.");
   }
   const unread = data.notices.filter(
     (n) => !n.read && (isAdmin || n.audience !== "Administrador"),
@@ -821,6 +827,10 @@ export default function Central() {
         if (result.password && (result.password.length < 8 || result.password.length > 128)) throw new Error("A senha deve ter entre 8 e 128 caracteres.");
         collection = "members";
       }
+      if (kind === "vault") {
+        result = { ...result, name: formValue(f, "name"), password: String(f.get("password") || "") };
+        collection = "vault";
+      }
       if (kind === "notice") {
         result = {
           ...result,
@@ -884,6 +894,7 @@ export default function Central() {
           copies: Number(f.get("copies")),
           color: formValue(f, "color"),
           paper: formValue(f, "paper"),
+          paperOther: formValue(f, "paper") === "Outro" ? formValue(f, "paperOther") : "",
           date: formValue(f, "date"),
           notes: formValue(f, "notes"),
           files: attached,
@@ -965,14 +976,7 @@ export default function Central() {
             <option>Não se aplica</option>
           </select>
         </Field>
-        <Field label="Tipo de papel">
-          <select name="paper">
-            <option>A4 comum</option>
-            <option>Cartolina</option>
-            <option>Papel fotográfico</option>
-            <option>Outro</option>
-          </select>
-        </Field>
+        <PaperField />
       </div>
       <div className="form-grid">
         <Field label="Data necessária">
@@ -1046,7 +1050,7 @@ export default function Central() {
             <div className="shift-team">
               <span className="shift-avatars" aria-hidden="true">
                 {next.members.map((id: string) => (
-                  <Avatar key={id} name={findName(id)} small />
+                  <Avatar key={id} photo={findAvatar(id)} name={findName(id)} small />
                 ))}
               </span>
               <span>
@@ -1276,7 +1280,7 @@ export default function Central() {
               <div className="next-members">
                 {next.members.map((id: string) => (
                   <div key={id}>
-                    <Avatar name={findName(id)} />
+                    <Avatar photo={findAvatar(id)} name={findName(id)} />
                     <span>
                       <b>{findName(id)}</b>
                       <small>Equipe T.I.</small>
@@ -1532,7 +1536,7 @@ export default function Central() {
                             )
                           }
                         />
-                        <Avatar name={m.name} small />
+                        <Avatar photo={m.avatar} name={m.name} small />
                         <span>
                           <b>{m.name}</b>
                           <small>
@@ -1899,7 +1903,7 @@ export default function Central() {
                   <td>{data.classes.find((c) => c.id === r.classId)?.name}</td>
                   <td>
                     {r.copies} × {r.color}
-                    <small className="block">{r.paper}</small>
+                    <small className="block">{r.paper === "Outro" && r.paperOther ? "Outro: " + r.paperOther : r.paper}</small>
                   </td>
                   <td>{fmt(r.date)}</td>
                   <td>
@@ -2027,7 +2031,7 @@ export default function Central() {
                     <tr key={m.id}>
                       <td>
                         <span className="person-inline">
-                          <Avatar name={m.name} small />
+                          <Avatar photo={m.avatar} name={m.name} small />
                           {m.name}
                         </span>
                       </td>
@@ -2095,7 +2099,7 @@ export default function Central() {
                     {s.members.length ? (
                       s.members.map((id: string) => (
                         <span className="person-inline" key={id}>
-                          <Avatar name={findName(id)} small />
+                          <Avatar photo={findAvatar(id)} name={findName(id)} small />
                           {findName(id)}
                         </span>
                       ))
@@ -2714,7 +2718,7 @@ export default function Central() {
           .map((m) => (
             <section className="panel member-card" key={m.id}>
               <div className="member-top">
-                <Avatar name={m.name} />
+                <Avatar photo={m.avatar} name={m.name} />
                 <Badge tone={m.active ? "green" : "gray"}>
                   {m.active ? "Ativo" : "Inativo"}
                 </Badge>
@@ -2945,42 +2949,18 @@ export default function Central() {
     );
   };
   const renderCredentials = () => (
-    <section className="panel vault">
-      <div className="vault-art">
-        <KeyRound size={48} />
-        <ShieldCheck size={25} />
-      </div>
-      <h2>Cofre de credenciais</h2>
-      <p>
-        As credenciais dos computadores e serviços ficam no cofre autorizado da
-        equipe. Suas permissões de acesso são verificadas pelo próprio cofre.
-      </p>
-      {/^https:\/\//.test(config.vaultUrl || "") ? (
-        <a
-          href={config.vaultUrl}
-          className="btn primary"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Abrir cofre da equipe <ExternalLink size={17} />
-        </a>
-      ) : (
-        <>
-          <button className="btn primary" disabled>
-            <KeyRound size={17} />
-            Cofre ainda não conectado
-          </button>
-          {isAdmin && (
-            <button className="text-button" onClick={() => go("settings")}>
-              Configurar endereço do cofre <ArrowRight size={15} />
-            </button>
-          )}
-        </>
-      )}
-      <small>
-        Nenhuma senha dos equipamentos é armazenada nesta plataforma.
-      </small>
-    </section>
+    <VaultPanel entries={data.vault} isAdmin={isAdmin} onEdit={row => formModal("vault", row)} onMessage={message} onReveal={async id => {
+      if (mode === "preview") {
+        const password = previewVaultPasswords.current.get(id);
+        if (password === undefined) throw new Error("Cadastre uma senha de teste nesta sessão para exibi-la.");
+        return password;
+      }
+      const response = await fetch("/api/vault", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
+      const result = await response.json();
+      if (response.status === 401) setLogin(true);
+      if (!response.ok || result.error) throw new Error(result.error || "Não foi possível consultar a senha.");
+      return result.password;
+    }} />
   );
   const renderSettings = () =>
     !isAdmin ? (
@@ -3006,17 +2986,11 @@ export default function Central() {
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              const vaultUrl = formValue(f, "vaultUrl");
-              if (vaultUrl && !/^https:\/\//.test(vaultUrl)) {
-                message("Use um endereço HTTPS para o cofre.");
-                return;
-              }
               if (
                 await commit("settings", {
                   ...config,
                   name: formValue(f, "name"),
                   adminEmail: formValue(f, "adminEmail"),
-                  vaultUrl,
                 })
               ) {
                 message("Configurações salvas.");
@@ -3039,14 +3013,6 @@ export default function Central() {
                 type="email"
                 defaultValue={config.adminEmail || ""}
                 placeholder="Seu e-mail"
-              />
-            </Field>
-            <Field label="Endereço do cofre de credenciais">
-              <input
-                name="vaultUrl"
-                type="url"
-                defaultValue={config.vaultUrl || ""}
-                placeholder="https://…"
               />
             </Field>
             <button className="btn primary">
@@ -3204,6 +3170,7 @@ export default function Central() {
       inventory: r ? "Editar item" : "Novo item",
       purchase: r ? "Editar pedido de compra" : "Novo pedido de compra",
       member: r ? "Editar integrante" : "Novo integrante",
+      vault: r ? "Editar credencial" : "Nova credencial",
       notice: "Novo comunicado",
       folder: "Nova pasta",
       "file-edit": "Organizar material",
@@ -3215,10 +3182,15 @@ export default function Central() {
           {requestForm()}
         </Modal>
       );
+    if (modal.kind === "my-profile") return <Modal title="Configurar perfil" close={close}><ProfileForm member={user} onSave={saveProfile} onCancel={close} /></Modal>;
     if (titles[modal.kind])
       return (
         <Modal title={titles[modal.kind]} close={close}>
           <form className="form-body" onSubmit={saveForm}>
+            {modal.kind === "vault" && <>
+              <Field label="Nome"><input name="name" required maxLength={120} defaultValue={r?.name || ""} placeholder="Ex.: Wi-Fi da sala" autoComplete="off" /></Field>
+              <SecretInput required={!r} />
+            </>}
             {modal.kind === "inventory" && (
               <>
                 <Field label="Nome do equipamento ou material">
@@ -3456,7 +3428,7 @@ export default function Central() {
                 </b>
               </span>
               <span>
-                Tipo de papel<b>{r!.paper}</b>
+                Tipo de papel<b>{r!.paper === "Outro" && r!.paperOther ? "Outro: " + r!.paperOther : r!.paper}</b>
               </span>
               <span>
                 Protocolo<b>{r!.id}</b>
@@ -3574,7 +3546,7 @@ export default function Central() {
                       defaultChecked={r!.members.includes(m.id)}
                       disabled={!available}
                     />
-                    <Avatar name={m.name} small />
+                    <Avatar photo={m.avatar} name={m.name} small />
                     <span>
                       <b>{m.name}</b>
                       <small>
@@ -3901,22 +3873,11 @@ export default function Central() {
               <Bell size={21} />
               {unread > 0 && <span>{unread}</span>}
             </button>
-            <button
-              className="kids-user"
-              aria-label={mode === "preview" ? "Trocar perfil de teste" : "Sair da Central"}
-              onClick={() =>
-                mode === "preview"
-                  ? formModal("profile")
-                  : fetch("/api/auth/logout", { method: "POST" }).then(() => window.location.reload())
-              }
-            >
-              <Avatar name={user?.name || "Integrante"} small />
-              <span>
-                <b>{user?.name || "Integrante"}</b>
-                <small>{isAdmin ? "Administrador" : "Equipe T.I."}</small>
-              </span>
-              {mode === "preview" ? <ChevronDown size={15} /> : <LogOut size={17} />}
-            </button>
+            <UserMenu name={user?.name || "Integrante"} role={isAdmin ? "Administrador" : "Equipe T.I."} photo={user?.avatar}
+              onProfile={() => formModal("my-profile")}
+              onLogout={() => { if (mode === "preview") window.location.reload(); else fetch("/api/auth/logout", { method: "POST" }).then(() => window.location.reload()); }}
+              onPreview={mode === "preview" ? () => formModal("profile") : undefined}
+            />
           </div>
         </div>
       </header>

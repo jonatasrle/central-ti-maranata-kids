@@ -14,6 +14,7 @@ export type CentralState = {
   events: Row[];
   audit: Row[];
   settings: Row[];
+  vault: Row[];
 };
 export type Collection = keyof CentralState;
 export const equipment = [
@@ -286,11 +287,11 @@ export function initialState(): CentralState {
       },
     ],
     audit: [],
+    vault: [],
     settings: [
       {
         id: "main",
         name: "Central T.I.",
-        vaultUrl: "",
         adminEmail: "",
         calendarUrl: "",
       },

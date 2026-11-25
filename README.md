@@ -46,10 +46,10 @@ Interface e backend são publicados juntos a cada atualização da `main`.
 | Calendário    | Leitura da planilha existente; indicação de eventos com participação do T.I. Sem agenda paralela.                                                                                                                |
 | Inventário    | Nome, SKU, quantidade e funcionamento. Sem patrimônio, série, localização ou histórico de manutenção.                                                                                                            |
 | Compras       | Material, quantidade, justificativa, aprovação e recebimento. Sem prioridade.                                                                                                                                    |
-| Credenciais   | Link para cofre externo. Nenhuma senha dos equipamentos é guardada na aplicação.                                                                                                                                 |
+| Credenciais   | Cofre interno com nome e senha. A equipe consulta pelo ícone de olho; o administrador cadastra e edita.                                                                                                      |
 | Integrantes   | Nome, e-mail para avisos, usuário, senha administrável, permissão, ativo/inativo; histórico de datas escaladas e presença quando há Check.                                                                                                                 |
 | Notificações  | Recados, leitura por integrante, alerta consolidado por Check e fila de e-mails com novas tentativas após falhas.                                                                                                |
-| Configurações | Nome, e-mail administrativo, cofre, classes, links/QR Codes, conexões e auditoria.                                                                                                                               |
+| Configurações | Nome, e-mail administrativo, classes, links/QR Codes, conexões e auditoria. O menu do usuário permite editar o próprio nome, usuário de login e foto.                                                         |
 
 ## Código
 
@@ -63,7 +63,13 @@ Interface e backend são publicados juntos a cada atualização da `main`.
 
 A planilha tem uma aba por entidade, com `id`, `dados_json` e `atualizado_em`. Relacionamentos usam IDs estáveis. Arquivos não ficam nas células. Leituras são agrupadas em uma consulta à API. Gravações usam `batchUpdate` atômico e posse exclusiva temporária na própria planilha, com identificador único, para impedir alterações concorrentes e gravações de processos expirados.
 
-O login usa usuário e senha próprios do site, sem login Google e sem recuperação automática de senha. O administrador cadastra, altera e consulta as senhas na área de Integrantes. As senhas são guardadas com criptografia reversível AES-256-GCM na aba privada `AcessosUsuarios`; a chave permanece na Vercel, fora da planilha. A consulta exige permissão administrativa no servidor e fica na auditoria sem registrar a senha. A sessão opaca dura oito horas; o cookie é HttpOnly/SameSite e só o hash do token de sessão fica no Sheets. Alterações de senha, usuário, permissão ou situação revogam as sessões desse integrante. Cada operação verifica o integrante ativo e suas permissões no servidor. A Coordenação tem acesso de integrante nesta versão; aprovações específicas podem ser detalhadas sem conceder administração.
+O login usa usuário e senha próprios do site, sem login Google e sem recuperação automática de senha. O administrador cadastra, altera e consulta as senhas na área de Integrantes. As senhas são guardadas com criptografia reversível AES-256-GCM na aba privada `AcessosUsuarios`; a chave permanece na Vercel, fora da planilha. A consulta exige permissão administrativa no servidor e fica na auditoria sem registrar a senha. A sessão opaca dura oito horas; o cookie é HttpOnly/SameSite e só o hash do token de sessão fica no Sheets. Alterações administrativas de senha, usuário, permissão ou situação revogam as sessões desse integrante. Ao mudar o usuário pelo próprio perfil, as outras sessões são encerradas e a atual permanece válida. Cada operação verifica o integrante ativo e suas permissões no servidor. A Coordenação tem acesso de integrante nesta versão; aprovações específicas podem ser detalhadas sem conceder administração.
+
+O menu do usuário oferece **Configurar perfil** e **Sair**. Cada integrante pode editar apenas o próprio nome, usuário de login e foto; a API não aceita alterações de papel, situação, e-mail ou outro integrante por esse caminho. A foto original (JPG, PNG ou WEBP, até 5 MB) é recortada e reduzida no navegador para uma miniatura JPEG de até 256 px e 24 KB, armazenada no registro do integrante e validada no servidor.
+
+O cofre da equipe fica na aba privada `CofreCredenciais`. Suas senhas usam AES-256-GCM com contexto separado das credenciais de login e a mesma chave do servidor. O bootstrap retorna somente nomes e identificadores: a senha é consultada individualmente, mediante sessão válida, ao clicar no olho, com auditoria e resposta sem cache. Senhas reveladas ficam apenas na memória da página e são descartadas ao ocultar, atualizar os dados ou sair dessa área. O cadastro e a edição são restritos ao administrador.
+
+Nas solicitações, selecionar **Outro** em Tipo de papel exibe **Qual tipo de papel?**. O texto é obrigatório nesse caso, fica em `paperOther` e aparece na lista e nos detalhes do pedido. Os registros antigos permanecem compatíveis.
 
 ## Limites e pendências
 
@@ -72,7 +78,7 @@ O login usa usuário e senha próprios do site, sem login Google e sem recupera�
 - A Biblioteca permanece pausada. Sua interface foi preservada, mas suas operações de servidor precisam ser implementadas antes de reativação.
 - O formulário público mantém honeypot, limite de frequência no servidor, conferência de origem e validação dos campos e dos arquivos. Não exige CAPTCHA nem chaves adicionais.
 - O calendário precisa do mapeamento de colunas descrito no guia; a planilha original não é alterada.
-- O cofre precisa ser escolhido e configurado; suas permissões são verificadas pelo próprio serviço.
+- O cofre interno usa a chave `CENTRAL_PASSWORD_KEY` já existente; não é necessário contratar ou configurar outro serviço.
 - Backups JSON dos dados e backups dos arquivos Drive são separados. Teste a recuperação antes do uso regular.
 - Cotas de Sheets, Drive e Gmail continuam aplicáveis.
 

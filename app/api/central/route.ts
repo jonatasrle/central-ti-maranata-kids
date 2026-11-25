@@ -1,5 +1,6 @@
 import { configured, centralCall } from "../../../lib/central-server";
 import { encryptPassword, validPassword } from "../../../lib/passwords";
+import { encryptVaultSecret, validVaultSecret } from "../../../lib/vault-secrets";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const response = (data: unknown, status = 200) =>
@@ -30,12 +31,24 @@ export async function POST(request: Request) {
         "bootstrap",
         "publicInfo",
         "publicRequest",
+        "profileUpdate",
         "upsert",
         "delete",
       ].includes(body.action)
     )
       return response({ error: "Operação inválida." }, 400);
     // Identidade e autorização são conferidas no servidor da Vercel.
+    if (body.action === "upsert" && body.collection === "vault") {
+      const record = body.record;
+      if (!record || typeof record !== "object") return response({ error: "Credencial inválida." }, 400);
+      const password = record.password;
+      delete record.password;
+      delete record.secretCiphertext;
+      if (password !== undefined && password !== "") {
+        if (!validVaultSecret(password)) return response({ error: "Informe uma senha de até 512 caracteres." }, 400);
+        record.secretCiphertext = encryptVaultSecret(password);
+      }
+    }
     if (body.action === "upsert" && body.collection === "members") {
       const record = body.record;
       if (!record || typeof record !== "object") return response({ error: "Integrante inválido." }, 400);

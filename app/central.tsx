@@ -68,6 +68,7 @@ import VaultPanel from "./vault-panel";
 import SecretInput from "./secret-input";
 import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import { APP_VERSION } from "../lib/version";
+import { PRINT_COLORS, PRINT_NOTICE } from "../lib/print-request";
 import {
   initialState,
   type CentralState,
@@ -906,6 +907,8 @@ export default function Central() {
         collection = "classes";
       }
       if (kind === "request") {
+        if (f.get("printAcknowledged") !== "on")
+          throw new Error("Confirme a ciência do aviso sobre impressão antes de enviar.");
         const attached = await readFiles(
           f
             .getAll("files")
@@ -922,7 +925,7 @@ export default function Central() {
           copies: Number(f.get("copies")),
           color: formValue(f, "color"),
           paper: formValue(f, "paper"),
-          paperOther: formValue(f, "paper") === "Outro" ? formValue(f, "paperOther") : "",
+          printAcknowledged: true,
           date: formValue(f, "date"),
           notes: formValue(f, "notes"),
           files: attached,
@@ -998,10 +1001,8 @@ export default function Central() {
           />
         </Field>
         <Field label="Impressão">
-          <select name="color">
-            <option>P&B</option>
-            <option>Colorido</option>
-            <option>Não se aplica</option>
+          <select name="color" defaultValue="Preto e branco" required>
+            {PRINT_COLORS.map(color => <option key={color}>{color}</option>)}
           </select>
         </Field>
         <PaperField />
@@ -1029,14 +1030,21 @@ export default function Central() {
           multiple
         />
       </Field>
-      <Field label="Observações (opcional)">
+      <Field label="Observações (opcional)" hint="Informe como deseja a impressão e os detalhes de preparação do material.">
         <textarea
           name="notes"
           rows={3}
           maxLength={3000}
-          placeholder="Conte os detalhes que ajudam a preparar seu pedido."
+          placeholder="Ex.: imagem na metade da folha; utilizar a folha toda; duas imagens por página; frente e verso; orientação retrato ou paisagem."
         />
       </Field>
+      <div className="print-notice">
+        <p>{PRINT_NOTICE}</p>
+        <label>
+          <input type="checkbox" name="printAcknowledged" required />
+          <span>Li e estou ciente.</span>
+        </label>
+      </div>
       <div className="honeypot" aria-hidden="true">
         <label>
           Site
@@ -3488,6 +3496,9 @@ export default function Central() {
               <span>
                 Protocolo<b>{r!.id}</b>
               </span>
+              {r!.printAcknowledged && (
+                <span>Ciência do aviso de impressão<b>Confirmada</b></span>
+              )}
             </div>
             {r!.notes && <div className="info-box">{r!.notes}</div>}
             <Field label="Prioridade">

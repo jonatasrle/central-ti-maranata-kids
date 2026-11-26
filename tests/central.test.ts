@@ -187,7 +187,7 @@ test("solicitação salva a prioridade escolhida e usa Normal quando omitida", a
         tables.classes.push({ id: "classe", active: true });
         (await context.createRequest({
             teacher: "Professor", title: "Atividade", classId: "classe", copies: 1,
-            color: "P&B", paper: "A4 comum", date: "2026-11-01", priority,
+            color: "Preto e branco", paper: "A4 comum", date: "2026-11-01", priority, printAcknowledged: true,
         }, tables.members[0]));
         assert.equal(tables.requests[0].priority, priority ?? "Normal");
     }
@@ -202,7 +202,7 @@ test("alterar o status preserva Urgente e permite mudar para Alta", async () => 
 });
 test("o backend recusa prioridades fora das três opções", async () => {
     const { context, tables } = backend();
-    await assert.rejects(async () => (await context.createRequest({ teacher: "Professor", title: "Atividade", classId: "classe", copies: 1, color: "P&B", paper: "A4 comum", date: "2026-11-01", priority: "Outra" }, tables.members[0])), /Prioridade inválida/);
+    await assert.rejects(async () => (await context.createRequest({ teacher: "Professor", title: "Atividade", classId: "classe", copies: 1, color: "Preto e branco", paper: "A4 comum", date: "2026-11-01", priority: "Outra", printAcknowledged: true }, tables.members[0])), /Prioridade inválida/);
     tables.requests.push({ id: "req", priority: "Normal", status: "Pendente" });
     await assert.rejects(async () => (await context.upsert("requests", { id: "req", status: "Pendente", priority: "Outra" }, tables.members[0])), /Prioridade inválida/);
     assert.equal(tables.requests[0].priority, "Normal");

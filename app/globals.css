@@ -2315,6 +2315,34 @@ tbody tr:hover {
   align-self: start;
   margin: 20px 0;
 }
+.print-notice {
+  border: 1px solid #e5a5a5;
+  border-left: 4px solid #b42318;
+  border-radius: 10px;
+  background: #fff1f0;
+  color: #a61b16;
+  padding: 16px;
+}
+.print-notice p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  font-weight: 600;
+}
+.print-notice label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+}
+.print-notice input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  accent-color: #b42318;
+}
 .success {
   display: flex;
   flex-direction: column;

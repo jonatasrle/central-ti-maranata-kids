@@ -4,6 +4,7 @@ import { CentralService, TABLES } from "../lib/server/central-service.js";
 import { SheetSnapshot } from "../lib/server/sheets-store.js";
 import { encryptPassword, decryptPassword } from "../lib/passwords.ts";
 import { encryptVaultSecret, decryptVaultSecret } from "../lib/vault-secrets.ts";
+import { PRINT_NOTICE } from "../lib/print-request.ts";
 
 const photo = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD2aiiigD//2Q==";
 function fixture() {
@@ -112,17 +113,44 @@ test("foto com dimensões exageradas é recusada mesmo quando o arquivo é peque
   assert.equal(tables.members[1].avatar, undefined);
 });
 
-test("solicitação pública exige a descrição de Outro e preserva o texto informado", async () => {
+test("solicitação aceita somente as opções atuais de impressão e papel e registra a ciência", async () => {
   const { tables, service } = fixture();
   service.nowDate = () => "2026-11-25";
   tables.classes.push({ id: "classe", active: true });
-  const request = { teacher: "Professor", title: "Atividade", classId: "classe", copies: 1, color: "P&B", paper: "Outro", date: "2026-11-29" };
-  await assert.rejects(() => service.createRequest(request, null), /Informe o tipo de papel/);
+  const request = { teacher: "Professor", title: "Atividade", classId: "classe", copies: 1, date: "2026-11-29", printAcknowledged: true, notes: "Imagem na metade da folha." };
+  for (const color of ["Preto e branco", "Colorido"]) {
+    for (const paper of ["A4 comum", "180g", "Fotográfico", "Fotográfico adesivo"]) {
+      await service.createRequest({ ...request, color, paper, printNotice: "Texto modificado pelo cliente", printAcknowledgedAt: "data falsa" }, null);
+      const row = tables.requests.at(-1)!;
+      assert.equal(row.color, color);
+      assert.equal(row.paper, paper);
+      assert.equal(row.notes, request.notes);
+      assert.equal(row.priority, "Normal");
+      assert.equal(row.printAcknowledged, true);
+      assert.equal(row.printNotice, PRINT_NOTICE);
+      assert.ok(Math.abs(Date.now() - Date.parse(row.printAcknowledgedAt)) < 5000);
+    }
+  }
+  const count = tables.requests.length;
+  for (const color of ["P&B", "Não se aplica", "Outra impressão"]) {
+    await assert.rejects(() => service.createRequest({ ...request, color, paper: "A4 comum" }, null), /Confira os dados/);
+  }
+  for (const paper of ["Cartolina", "Outro", "Papel fotográfico", "Papel desconhecido"]) {
+    await assert.rejects(() => service.createRequest({ ...request, color: "Preto e branco", paper }, null), /Confira os dados/);
+  }
+  assert.equal(tables.requests.length, count);
+  const original = structuredClone(tables.requests[0]);
+  await service.upsert("requests", { id: original.id, status: "Concluída" }, tables.members[0]);
+  assert.deepEqual(tables.requests[0], { ...original, status: "Concluída" });
+});
+
+test("solicitação sem ciência explícita é recusada antes de processar anexos", async () => {
+  const { tables, service } = fixture();
+  tables.classes.push({ id: "classe", active: true });
+  service.uploadAttachments = async () => { throw new Error("Não deve processar anexos sem ciência"); };
+  const request = { teacher: "Professor", title: "Atividade", classId: "classe", copies: 1, color: "Preto e branco", paper: "A4 comum", date: "2099-12-31" };
+  for (const printAcknowledged of [undefined, false, "true", "on", 1]) {
+    await assert.rejects(() => service.createRequest({ ...request, printAcknowledged }, null), /Confirme a ciência/);
+  }
   assert.equal(tables.requests.length, 0);
-  await service.createRequest({ ...request, paperOther: "  Papel adesivo  " }, null);
-  assert.equal(tables.requests[0].paper, "Outro");
-  assert.equal(tables.requests[0].paperOther, "Papel adesivo");
-  assert.equal(tables.requests[0].priority, "Normal");
-  await service.createRequest({ ...request, paper: "A4 comum", paperOther: "Descrição antiga" }, null);
-  assert.equal(tables.requests[1].paperOther, "");
 });

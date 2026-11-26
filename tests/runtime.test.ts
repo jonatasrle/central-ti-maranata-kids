@@ -74,7 +74,7 @@ test("formulário público consulta apenas classes e grava apenas as tabelas nec
   await runCentral("publicInfo", {}, undefined, undefined, "", "ip", false, dependencies);
   assert.deepEqual(calls[0].keys, ["classes"]); calls.length = 0;
   const result = await runCentral("publicRequest", { teacher: "Professor", title: "Pedido", classId: "class", copies: 1,
-    color: "P&B", paper: "A4 comum", date: "2099-12-31", files: [] }, undefined, undefined, "", "ip", false, dependencies);
+    color: "Preto e branco", paper: "A4 comum", date: "2099-12-31", files: [], printAcknowledged: true }, undefined, undefined, "", "ip", false, dependencies);
   assert.equal(result.ok, true); assert.equal(tables.requests.length, 1);
   assert.deepEqual(calls[0].keys, ["classes", "requests", "attachments", "rateLimits"]);
   assert.ok(!calls[0].keys.includes("credentials"));

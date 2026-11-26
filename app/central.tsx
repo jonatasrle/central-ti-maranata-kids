@@ -3818,12 +3818,10 @@ export default function Central() {
     return (
       <main className="public-page">
         <header className="public-header">
-          <a href="/">
-            <img
-              src="/assets/maranata-kids.png"
-              alt="Maranata Kids Campo Grande"
-            />
-          </a>
+          <img
+            src="/assets/maranata-kids.png"
+            alt="Maranata Kids Campo Grande"
+          />
           <span>
             Central T.I. <b>Pedido dos professores</b>
           </span>

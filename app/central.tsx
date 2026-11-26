@@ -3833,10 +3833,6 @@ export default function Central() {
           <p>
             Informe a classe, os materiais ou impressões, as quantidades e a data necessária.
           </p>
-          <div>
-            <Printer size={21} /> Impressões <span /> <FolderOpen size={21} />{" "}
-            Materiais
-          </div>
         </section>
         <section className="panel public-form">
           {protocol ? (

@@ -63,12 +63,11 @@ import LoginForm from "./login-form";
 import Avatar from "./avatar";
 import UserMenu from "./user-menu";
 import ProfileForm, { type ProfileValues } from "./profile-form";
-import PaperField from "./paper-field";
 import VaultPanel from "./vault-panel";
 import SecretInput from "./secret-input";
 import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import { APP_VERSION } from "../lib/version";
-import { PRINT_COLORS, PRINT_NOTICE } from "../lib/print-request";
+import { PRINT_COLORS, PRINT_PAPERS, PRINT_NOTICE } from "../lib/print-request";
 import {
   initialState,
   type CentralState,
@@ -1005,7 +1004,11 @@ export default function Central() {
             {PRINT_COLORS.map(color => <option key={color}>{color}</option>)}
           </select>
         </Field>
-        <PaperField />
+        <Field label="Tipo de papel">
+          <select name="paper" defaultValue="A4 comum" required>
+            {PRINT_PAPERS.map(paper => <option key={paper}>{paper}</option>)}
+          </select>
+        </Field>
       </div>
       <div className="form-grid">
         <Field label="Data necessária">

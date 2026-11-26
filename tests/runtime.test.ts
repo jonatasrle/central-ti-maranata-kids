@@ -79,6 +79,22 @@ test("formulário público consulta apenas classes e grava apenas as tabelas nec
   assert.deepEqual(calls[0].keys, ["classes", "requests", "attachments", "rateLimits"]);
   assert.ok(!calls[0].keys.includes("credentials"));
 });
+test("upload público e conclusão vinculam o anexo no servidor e o cancelamento agenda a limpeza", async () => {
+  const { dependencies, tables, token } = fixture();
+  Object.assign(dependencies.options, { config: { ATTACHMENTS_FOLDER_ID: "anexos" }, files: {
+    upload: async (file: any) => ({ id: "arquivo", name: file.name, mime: file.mime, size: file.bytes.length }),
+  }});
+  const submissionId = "12345678-1234-1234-1234-123456789012";
+  const staged = await runCentral("publicRequestUpload", { submissionId, slot: 0, printAcknowledged: true,
+    file: { name: "teste.pdf", mime: "application/pdf", url: "data:application/pdf;base64,JVBERi0xLjc=" } }, undefined, undefined, "", "ip", false, dependencies);
+  assert.equal(staged.ok, true);
+  const result = await runCentral("publicRequest", { submissionId, teacher: "Professor", title: "Pedido", classId: "class", copies: 1,
+    color: "Preto e branco", paper: "A4 comum", date: "2099-12-31", printAcknowledged: true, files: [staged.file] }, undefined, undefined, "", "ip", false, dependencies);
+  assert.equal(result.ok, true); assert.equal(tables.requests[0].files[0].id, "arquivo");
+  const cancelled = await runCentral("upsert", {}, "requests", { id: result.protocol, status: "Cancelada" }, token, "ip", true, dependencies);
+  assert.equal(cancelled.attachmentsCleanup, true); assert.equal(cancelled.requestId, result.protocol);
+  assert.equal(cancelled.data.requests[0].status, "Cancelada");
+});
 test("datas inexistentes são recusadas e formatação inválida não derruba a interface", () => {
   for (const date of ["2026-02-29", "2027-02-29", "2026-04-31", "2026-13-01", "nada"]) assert.equal(validDate(date), false);
   assert.equal(validDate("2028-02-29"), true); assert.equal(fmt("2026-02-29"), "—");

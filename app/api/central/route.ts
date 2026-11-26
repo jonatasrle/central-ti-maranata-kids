@@ -21,9 +21,9 @@ export async function POST(request: Request) {
     return response({ error: "Origem não autorizada." }, 403);
   try {
     const raw = await request.text();
-    if (raw.length > 5800000)
+    if (Buffer.byteLength(raw) > 4400000)
       return response(
-        { error: "Os arquivos devem somar no máximo 4 MB." },
+        { error: "Envio muito grande. Atualize a página para enviar os anexos separadamente." },
         413,
       );
     let body;
@@ -34,6 +34,7 @@ export async function POST(request: Request) {
         "bootstrap",
         "publicInfo",
         "publicRequest",
+        "publicRequestUpload",
         "profileUpdate",
         "schedulePublish",
         "upsert",

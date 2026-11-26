@@ -23,3 +23,21 @@ test("anexo usa upload privado e download confere a pasta antes de obter os byte
   await assert.rejects(()=>files.download("anexo","outra-pasta"),(error:any)=>error.code===403);
   assert.equal(media,1);
 });
+
+test("exclusão é definitiva, restrita à pasta de anexos e idempotente para arquivos ausentes", async t => {
+  const original = globalThis.fetch; t.after(() => { globalThis.fetch = original; });
+  const deleted: string[] = [], files = new DriveFiles();
+  globalThis.fetch = (async (input: any, options: any = {}) => {
+    const url = String(input);
+    if (url.endsWith("/token")) return Response.json({ access_token: "fake", expires_in: 3600 });
+    if (url.endsWith("/userinfo")) return Response.json({ email: "ti.mkidscg@gmail.com", verified_email: true });
+    if (options.method === "DELETE") { deleted.push(url); return new Response(null, { status: 204 }); }
+    if (url.includes("ausente")) return Response.json({ error: { message: "Not found" } }, { status: 404 });
+    return Response.json({ id: "arquivo", mimeType: url.includes("pasta") ? "application/vnd.google-apps.folder" : "application/pdf", parents: ["anexos"] });
+  }) as typeof fetch;
+  await files.remove("arquivo", "anexos");
+  await files.remove("ausente", "anexos");
+  await assert.rejects(() => files.remove("arquivo", "outra"), (e: any) => e.code === 403);
+  await assert.rejects(() => files.remove("pasta", "anexos"), (e: any) => e.code === 403);
+  assert.equal(deleted.length, 1); assert.ok(deleted[0].endsWith("/files/arquivo"));
+});

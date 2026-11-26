@@ -68,6 +68,7 @@ import SecretInput from "./secret-input";
 import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import { APP_VERSION } from "../lib/version";
 import { PRINT_COLORS, PRINT_PAPERS, PRINT_NOTICE } from "../lib/print-request";
+import { REQUEST_MAX_FILES, REQUEST_MAX_BYTES, REQUEST_FILE_MAX_BYTES, REQUEST_ATTACHMENT_HINT, REQUEST_RETENTION_NOTICE, requestAttachmentReason } from "../lib/request-attachments";
 import {
   initialState,
   type CentralState,
@@ -323,6 +324,8 @@ export default function Central() {
   const previewPasswords = useRef(new Map<string, string>());
   const previewVaultPasswords = useRef(new Map<string, string>());
   const writeQueue = useRef<Promise<void>>(Promise.resolve());
+  const requestUploads = useRef<{ form: HTMLFormElement; files: File[]; submissionId: string; uploaded: Map<File, Row> } | null>(null);
+  const [requestUploadProgress, setRequestUploadProgress] = useState("");
   const [revealedPassword, setRevealedPassword] = useState("");
   useEffect(() => { if (modal?.kind !== "member") setRevealedPassword(""); }, [modal?.kind]);
   const managementRef = useRef<HTMLDivElement>(null);
@@ -656,11 +659,11 @@ export default function Central() {
   function updateDraft(key: string, value: any) {
     setDraft((d) => ({ ...d!, [key]: value }));
   }
-  async function readFiles(input: FileList | null) {
+  async function readFiles(input: FileList | File[] | null, forRequest = false) {
     if (!input) return [];
     const files = Array.from(input);
-    if (files.length > 4)
-      throw new Error("Envie até quatro arquivos de cada vez.");
+    if (files.length > (forRequest ? REQUEST_MAX_FILES : 4))
+      throw new Error(forRequest ? "Envie até 10 arquivos por pedido." : "Envie até quatro arquivos de cada vez.");
     const allowed = [
       "application/pdf",
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -673,10 +676,12 @@ export default function Central() {
     for (const file of files) {
       if (!allowed.includes(file.type))
         throw new Error("Use PDF, DOCX, PNG, JPG, WebP ou TXT.");
+      if (forRequest && file.size > REQUEST_FILE_MAX_BYTES)
+        throw new Error("Cada arquivo pode ter no máximo 3 MB.");
       size += file.size;
     }
-    if (size > 3 * 1024 * 1024)
-      throw new Error("Os arquivos devem somar no máximo 3 MB por envio.");
+    if (size > (forRequest ? REQUEST_MAX_BYTES : 3 * 1024 * 1024))
+      throw new Error(forRequest ? "Os arquivos devem somar no máximo 20 MB por pedido." : "Os arquivos devem somar no máximo 3 MB por envio.");
     return Promise.all(
       files.map(
         (file) =>
@@ -806,7 +811,7 @@ export default function Central() {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
-    const f = new FormData(e.currentTarget);
+    const form = e.currentTarget, f = new FormData(form);
     const kind = publicView ? "request" : modal?.kind,
       row = modal?.row;
     let result: Row = { ...row, id: row?.id || uid() },
@@ -908,13 +913,25 @@ export default function Central() {
       if (kind === "request") {
         if (f.get("printAcknowledged") !== "on")
           throw new Error("Confirme a ciência do aviso sobre impressão antes de enviar.");
-        const attached = await readFiles(
-          f
-            .getAll("files")
-            .filter(
-              (v) => typeof v !== "string" && (v as File).size > 0,
-            ) as any,
-        );
+        if (formValue(f, "website")) throw new Error("Não foi possível enviar.");
+        const selectedFiles = Array.from((form.elements.namedItem("files") as HTMLInputElement).files || []);
+        const decoded = await readFiles(selectedFiles, true);
+        if (!requestUploads.current || requestUploads.current.form !== form || requestUploads.current.files.length !== selectedFiles.length
+          || selectedFiles.some((file, index) => requestUploads.current!.files[index] !== file))
+          requestUploads.current = { form, files: selectedFiles, submissionId: uid(), uploaded: new Map() };
+        const upload = requestUploads.current, attached: Row[] = [];
+        for (let index = 0; index < decoded.length; index++) {
+          const file = selectedFiles[index];
+          if (mode === "live") {
+            setRequestUploadProgress(`Enviando anexo ${index + 1} de ${decoded.length}…`);
+            let saved = upload.uploaded.get(file);
+            if (!saved) {
+              const response = await call("publicRequestUpload", { submissionId: upload.submissionId, slot: index, file: decoded[index], printAcknowledged: true });
+              saved = response.file; upload.uploaded.set(file, saved!);
+            }
+            attached.push(saved!);
+          } else attached.push({ ...decoded[index], url: "", previewOnly: true });
+        }
         result = {
           ...result,
           id: "REQ-" + uid().slice(0, 8).toUpperCase(),
@@ -928,6 +945,7 @@ export default function Central() {
           date: formValue(f, "date"),
           notes: formValue(f, "notes"),
           files: attached,
+          submissionId: upload.submissionId,
           status: "Pendente",
           priority: formValue(f, "priority") || "Normal",
           createdAt: new Date().toISOString(),
@@ -937,6 +955,7 @@ export default function Central() {
         if (publicView && mode === "live") {
           const r = await call("publicRequest", result);
           setProtocol(r.protocol);
+          requestUploads.current = null;
           setModal(null);
           return;
         }
@@ -954,6 +973,7 @@ export default function Central() {
       message((e as Error).message);
     } finally {
       setBusy(false);
+      setRequestUploadProgress("");
     }
   }
   const requestForm = () => (
@@ -1024,7 +1044,7 @@ export default function Central() {
       </div>
       <Field
         label="Arquivos"
-        hint="PDF, DOCX ou imagens. Até 4 arquivos, somando 3 MB."
+        hint={"PDF, DOCX ou imagens. " + REQUEST_ATTACHMENT_HINT}
       >
         <input
           name="files"
@@ -1033,6 +1053,7 @@ export default function Central() {
           multiple
         />
       </Field>
+      <p className="hint">{REQUEST_RETENTION_NOTICE}</p>
       <Field label="Observações (opcional)" hint="Informe como deseja a impressão e os detalhes de preparação do material.">
         <textarea
           name="notes"
@@ -1067,7 +1088,7 @@ export default function Central() {
           type="submit"
         >
           {busy ? <Loader2 size={17} className="spin" /> : <Send size={17} />}
-          Enviar solicitação
+          {requestUploadProgress || "Enviar solicitação"}
         </button>
       </footer>
     </form>
@@ -1827,6 +1848,8 @@ export default function Central() {
   );
   async function updateRequestStatus(row: Row, status: "Concluída" | "Cancelada") {
     if (busy || row.status === status) return;
+    if (status === "Cancelada" && row.files?.some((file: Row) => !file.deletedAt)
+      && !window.confirm("Cancelar este pedido e excluir definitivamente os anexos?")) return;
     setBusy(true);
     try {
       if (await commit("requests", { id: row.id, status }))
@@ -1982,7 +2005,7 @@ export default function Central() {
                       <button
                         className="icon-button request-cancel"
                         aria-label={"Cancelar solicitação " + r.id}
-                        title="Cancelar solicitação"
+                        title="Cancelar solicitação e excluir anexos"
                         disabled={busy || r.status === "Cancelada"}
                         onClick={() => updateRequestStatus(r, "Cancelada")}
                       >
@@ -3519,9 +3542,12 @@ export default function Central() {
               </select>
             </Field>
             <h3>Arquivos anexados</h3>
+            {requestAttachmentReason(r!) && <p className="hint">{requestAttachmentReason(r!)}. Os anexos não estão mais disponíveis.</p>}
             {r!.files?.length ? (
               r!.files.map((file: Row) => (
-                <button
+                file.deletedAt || file.previewOnly || requestAttachmentReason(r!) ? (
+                  <div className="attached full" key={file.id}><FileText size={18} /> {file.name} <small>{file.previewOnly ? "Arquivo de teste" : "Anexo excluído"}</small></div>
+                ) : <button
                   className="attached full"
                   key={file.id}
                   onClick={() => formModal("preview", file)}
@@ -3538,6 +3564,8 @@ export default function Central() {
               <select
                 value={r!.status}
                 onChange={async (e) => {
+                  if (e.target.value === "Cancelada" && r!.files?.some((file: Row) => !file.deletedAt)
+                    && !window.confirm("Cancelar este pedido e excluir definitivamente os anexos?")) return;
                   const row = { ...r!, status: e.target.value };
                   if (await commit("requests", { id: r!.id, status: row.status })) {
                     setModal({ kind: "request-detail", row });

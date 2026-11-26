@@ -74,8 +74,8 @@ test('manutenção sem pendências usa um batchGet e nenhuma transação de escr
   fake.calls.length=0;
   const options:any={config:{BACKUP_FOLDER_ID:'backup'},files:{upload:async()=>{throw new Error('Não deve executar backup.');}}};
   const result=await maintenance(repo,options);
-  assert.deepEqual(result,{email:{sent:0,failed:0},backup:{skipped:true}});
+  assert.deepEqual(result,{email:{sent:0,failed:0},backup:{skipped:true},attachments:{deleted:0,failed:0}});
   assert.equal(fake.calls.length,1);
   const query=new URL(fake.calls[0],'https://example.test');
-  assert.deepEqual(query.searchParams.getAll('ranges'),["'FilaEmail'!A2:B","'Tarefas'!A2:B","'Sessoes'!A2:B","'LimitesAcesso'!A2:B"]);
+  assert.deepEqual(query.searchParams.getAll('ranges'),["'FilaEmail'!A2:B","'Tarefas'!A2:B","'Sessoes'!A2:B","'LimitesAcesso'!A2:B","'Solicitacoes'!A2:B","'Arquivos'!A2:B"]);
 });

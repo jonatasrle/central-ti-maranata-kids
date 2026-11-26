@@ -86,7 +86,8 @@ Detalhes de validação e limites das medições estão em [RELEASE-1.0.md](docs
 ## Limites e pendências
 
 - A integração Google está conectada em produção. O formulário público não depende de serviço externo de verificação. Upload e abertura de anexos pelo site, alertas de Check e recuperação de backup ainda precisam da validação operacional completa.
-- Até quatro anexos por envio, somando **3 MB**, para acomodar base64 dentro do limite HTTP da Vercel. Upload em partes não está implementado.
+- Solicitações aceitam até **10 anexos e 20 MB no total**, com **3 MB por arquivo**. Cada arquivo passa por uma requisição separada; a conclusão vincula apenas os uploads daquele envio e origem, sem confiar nos metadados do navegador. Tentativas repetidas reaproveitam uploads confirmados e o mesmo protocolo.
+- Anexos de solicitações são excluídos definitivamente ao cancelar o pedido ou após **um mês de calendário desde a criação**, inclusive para pedidos pendentes/concluídos. O histórico e os nomes ficam preservados. Cancelamentos iniciam a limpeza em segundo plano; o cron diário remove vencidos, retoma falhas e limpa uploads incompletos após uma hora. A remoção física pode aguardar a próxima execução diária e ocorre em lotes de até 20 arquivos. O acesso pelo site encerra no cancelamento/vencimento. Evidências de Checks não entram nessa regra e mantêm o limite de quatro arquivos/3 MB.
 - A Biblioteca permanece pausada. Sua interface foi preservada, mas suas operações de servidor precisam ser implementadas antes de reativação.
 - O formulário público mantém honeypot, limite de frequência no servidor, conferência de origem e validação dos campos e dos arquivos. Não exige CAPTCHA nem chaves adicionais.
 - O calendário precisa do mapeamento de colunas descrito no guia; a planilha original não é alterada.

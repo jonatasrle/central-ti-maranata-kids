@@ -121,3 +121,5 @@ Os anexos de pedidos e Checks usam sua própria pasta e continuam independentes 
 ## Avisos e manutenção
 
 Os avisos são processados em segundo plano após a resposta HTTP, pela API Gmail. Falhas ficam na fila persistente. Um cron diário autenticado retoma envios pendentes, limpa sessões e limites expirados e faz backup quando transcorridos sete dias. A programação é compatível com o plano Hobby; não há promessa de reenvio a cada cinco minutos. O envio é ao menos uma vez: interrupção entre envio e confirmação pode causar duplicata.
+
+Cada nova solicitação gera um aviso interno e um e-mail para os administradores ativos, o endereço administrativo configurado e os integrantes ativos da escala **publicada para a data necessária do pedido**. Endereços repetidos são unificados; pessoas de outros dias, rascunhos e o grupo geral não recebem esse aviso. Sem escala publicada, o administrador continua recebendo. Integrantes sem e-mail cadastrado recebem apenas o aviso interno; repetir o mesmo envio não cria outro aviso. A regra usa a escala existente no momento do pedido e não envia avisos retroativos ao publicar uma escala depois.

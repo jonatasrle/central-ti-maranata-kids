@@ -71,12 +71,15 @@ test("autoalteração de credencial não retorna dados usando uma sessão revoga
 });
 test("formulário público consulta apenas classes e grava apenas as tabelas necessárias", async () => {
   const { dependencies, calls, tables } = fixture();
+  tables.members[0].email = "admin@example.com";
   await runCentral("publicInfo", {}, undefined, undefined, "", "ip", false, dependencies);
   assert.deepEqual(calls[0].keys, ["classes"]); calls.length = 0;
   const result = await runCentral("publicRequest", { teacher: "Professor", title: "Pedido", classId: "class", copies: 1,
     color: "Preto e branco", paper: "A4 comum", date: "2099-12-31", files: [], printAcknowledged: true }, undefined, undefined, "", "ip", false, dependencies);
   assert.equal(result.ok, true); assert.equal(tables.requests.length, 1);
-  assert.deepEqual(calls[0].keys, ["classes", "requests", "attachments", "rateLimits"]);
+  assert.equal(result.emailQueued, true); assert.equal(tables.outbox.length, 1);
+  assert.equal(JSON.stringify(result).includes("admin@example.com"), false);
+  assert.deepEqual(calls[0].keys, ["classes", "requests", "attachments", "rateLimits", "members", "schedules", "settings", "notices", "outbox"]);
   assert.ok(!calls[0].keys.includes("credentials"));
 });
 test("upload público e conclusão vinculam o anexo no servidor e o cancelamento agenda a limpeza", async () => {

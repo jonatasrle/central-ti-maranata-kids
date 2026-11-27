@@ -2920,6 +2920,11 @@ export default function Central() {
                       Abrir Check <ArrowRight size={15} />
                     </button>
                   )}
+                  {n.requestId && data.requests.some(request => request.id === n.requestId) && (
+                    <button className="text-button" onClick={() => formModal("request-detail", data.requests.find(request => request.id === n.requestId))}>
+                      Abrir solicitação <ArrowRight size={15} />
+                    </button>
+                  )}
                 </div>
               </div>
             </section>

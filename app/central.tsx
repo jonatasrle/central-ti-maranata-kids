@@ -69,6 +69,7 @@ import { MATERIALS_LIBRARY_ENABLED } from "../lib/features";
 import { APP_VERSION } from "../lib/version";
 import { PRINT_COLORS, PRINT_PAPERS, PRINT_NOTICE } from "../lib/print-request";
 import { REQUEST_MAX_FILES, REQUEST_MAX_BYTES, REQUEST_FILE_MAX_BYTES, REQUEST_ATTACHMENT_HINT, REQUEST_RETENTION_NOTICE, requestAttachmentReason } from "../lib/request-attachments";
+import { uploadRequestFile } from "../lib/upload-request-file";
 import {
   initialState,
   type CentralState,
@@ -677,11 +678,12 @@ export default function Central() {
       if (!allowed.includes(file.type))
         throw new Error("Use PDF, DOCX, PNG, JPG, WebP ou TXT.");
       if (forRequest && file.size > REQUEST_FILE_MAX_BYTES)
-        throw new Error("Cada arquivo pode ter no máximo 3 MB.");
+        throw new Error("Cada arquivo pode ter no máximo 20 MB.");
       size += file.size;
     }
     if (size > (forRequest ? REQUEST_MAX_BYTES : 3 * 1024 * 1024))
       throw new Error(forRequest ? "Os arquivos devem somar no máximo 20 MB por pedido." : "Os arquivos devem somar no máximo 3 MB por envio.");
+    if (forRequest) return files.map(file => ({ id: uid(), name: file.name, mime: file.type, size: file.size, type: "file", parent: folder }));
     return Promise.all(
       files.map(
         (file) =>
@@ -926,8 +928,9 @@ export default function Central() {
             setRequestUploadProgress(`Enviando anexo ${index + 1} de ${decoded.length}…`);
             let saved = upload.uploaded.get(file);
             if (!saved) {
-              const response = await call("publicRequestUpload", { submissionId: upload.submissionId, slot: index, file: decoded[index], printAcknowledged: true });
-              saved = response.file; upload.uploaded.set(file, saved!);
+              saved = await uploadRequestFile(file, upload.submissionId, index, call,
+                percent => setRequestUploadProgress(`Enviando anexo ${index + 1} de ${decoded.length} (${percent}%)…`));
+              upload.uploaded.set(file, saved!);
             }
             attached.push(saved!);
           } else attached.push({ ...decoded[index], url: "", previewOnly: true });

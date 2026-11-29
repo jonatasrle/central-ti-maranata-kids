@@ -63,7 +63,7 @@ test("dez uploads separados completam um pedido de 20 MB e uma repetição não 
   assert.ok(tables.requests[0].attachmentsExpireAt);
 });
 
-test("uploads recusam mais de 3 MB por arquivo, mais de 10 arquivos e total acima de 20 MB", async () => {
+test("rota legada mantém partes de até 3 MB e recusa mais de 10 arquivos ou total acima de 20 MB", async () => {
   const { service, uploaded } = fixture();
   const input = { submissionId: group, requestKey: "ip", printAcknowledged: true };
   await assert.rejects(() => service.stageRequestAttachment({ ...input, slot: 0, file: file(3 * 1024 * 1024 + 1) }), /até 3 MB/);

@@ -1,8 +1,9 @@
 export const REQUEST_MAX_FILES = 10;
 export const REQUEST_MAX_BYTES = 20 * 1024 * 1024;
-export const REQUEST_FILE_MAX_BYTES = 3 * 1024 * 1024;
+export const REQUEST_FILE_MAX_BYTES = REQUEST_MAX_BYTES;
+export const REQUEST_CHUNK_BYTES = 3 * 1024 * 1024;
 export const REQUEST_UPLOAD_TTL = 60 * 60 * 1000;
-export const REQUEST_ATTACHMENT_HINT = "Até 10 arquivos, somando 20 MB. Máximo de 3 MB por arquivo.";
+export const REQUEST_ATTACHMENT_HINT = "Até 10 arquivos e 20 MB no total, inclusive em um único arquivo.";
 export const REQUEST_RETENTION_NOTICE = "Os anexos são excluídos definitivamente ao cancelar o pedido ou após um mês do envio. O histórico da solicitação é mantido.";
 
 // Um mês de calendário, preservando a hora e limitando o dia ao último do mês seguinte.

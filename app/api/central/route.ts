@@ -35,6 +35,8 @@ export async function POST(request: Request) {
         "publicInfo",
         "publicRequest",
         "publicRequestUpload",
+        "publicRequestUploadStart",
+        "publicRequestUploadChunk",
         "profileUpdate",
         "schedulePublish",
         "upsert",

@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Abra `http://localhost:3000`. O formulário público é `/?publico=1`; links por classe acrescentam `&classe=ID`. Links e QR Codes são gerados em Configurações.
+Abra `http://localhost:3000`. O formulário público é `/solicitar`; links por classe usam nomes como `/solicitar/edi-baby-2`, `/solicitar/5-6-anos` e `/solicitar/juniores`, já com a classe selecionada. Links e QR Codes são gerados em Configurações. Os links anteriores com `?publico=1&classe=ID` continuam funcionando.
 
 ```bash
 npm run typecheck

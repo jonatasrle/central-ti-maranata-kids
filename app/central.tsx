@@ -71,6 +71,7 @@ import { PRINT_COLORS, PRINT_PAPERS, PRINT_NOTICE } from "../lib/print-request";
 import { REQUEST_MAX_FILES, REQUEST_MAX_BYTES, REQUEST_FILE_MAX_BYTES, REQUEST_ATTACHMENT_HINT, REQUEST_RETENTION_NOTICE, requestAttachmentReason } from "../lib/request-attachments";
 import { uploadRequestFile } from "../lib/upload-request-file";
 import { startLiveRefresh } from "../lib/live-refresh";
+import { classRequestPath, publicRequestContext, resolvePublicClass } from "../lib/class-request-links";
 import {
   initialState,
   type CentralState,
@@ -430,10 +431,10 @@ export default function Central() {
     async function init() {
       let liveConfigured = true;
       try {
-        const params = new URLSearchParams(window.location.search);
-        const isPublic = window.location.pathname === "/solicitar" || params.get("publico") === "1";
+        const context = publicRequestContext(window.location.pathname, window.location.search);
+        const isPublic = context.isPublic;
+        let publicClasses = initialState().classes;
         setPublicView(isPublic);
-        setPublicClass(params.get("classe") || "");
         const response = await fetch("/api/central", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: isPublic ? "publicInfo" : "bootstrap" }) });
         const res = await response.json();
@@ -443,7 +444,10 @@ export default function Central() {
           setMode("live");
           if (!response.ok || res.error) throw new Error(response.status === 401 ? "Entre com seu usuário para acessar a Central." : res.error || "Não foi possível carregar a Central.");
           if (res.data) applyState(res);
-          else if (res.classes) setData((d) => ({ ...d, classes: res.classes }));
+          else if (res.classes) {
+            publicClasses = res.classes;
+            setData((d) => ({ ...d, classes: res.classes }));
+          }
         } else {
           liveConfigured = false;
           const saved = localStorage.getItem("mk-central-preview-v3");
@@ -467,10 +471,12 @@ export default function Central() {
                   notice.body = updated.body;
                 }
                 setData(parsed);
+                publicClasses = parsed.classes;
               }
             } catch {}
           }
         }
+        if (isPublic) setPublicClass(resolvePublicClass(context, publicClasses));
       } catch (e) {
         if (cancelled) return;
         if (liveConfigured) {
@@ -3791,9 +3797,7 @@ export default function Central() {
       const link =
         typeof window === "undefined"
           ? ""
-          : window.location.origin +
-            "/?publico=1&classe=" +
-            encodeURIComponent(r!.id);
+          : window.location.origin + classRequestPath(r!, data.classes);
       return (
         <Modal title={"Link da classe · " + r!.name} close={close}>
           <div className="form-body">

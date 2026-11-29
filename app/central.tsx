@@ -70,6 +70,7 @@ import { APP_VERSION } from "../lib/version";
 import { PRINT_COLORS, PRINT_PAPERS, PRINT_NOTICE } from "../lib/print-request";
 import { REQUEST_MAX_FILES, REQUEST_MAX_BYTES, REQUEST_FILE_MAX_BYTES, REQUEST_ATTACHMENT_HINT, REQUEST_RETENTION_NOTICE, requestAttachmentReason } from "../lib/request-attachments";
 import { uploadRequestFile } from "../lib/upload-request-file";
+import { startLiveRefresh } from "../lib/live-refresh";
 import {
   initialState,
   type CentralState,
@@ -325,6 +326,11 @@ export default function Central() {
   const previewPasswords = useRef(new Map<string, string>());
   const previewVaultPasswords = useRef(new Map<string, string>());
   const writeQueue = useRef<Promise<void>>(Promise.resolve());
+  const stateVersion = useRef(0);
+  const pendingMutations = useRef(0);
+  const refreshContext = useRef({ busy, modal });
+  refreshContext.current = { busy, modal };
+  const [requestSyncError, setRequestSyncError] = useState(false);
   const requestUploads = useRef<{ form: HTMLFormElement; files: File[]; submissionId: string; uploaded: Map<File, Row> } | null>(null);
   const [requestUploadProgress, setRequestUploadProgress] = useState("");
   const [revealedPassword, setRevealedPassword] = useState("");
@@ -377,21 +383,30 @@ export default function Central() {
     payload?: any,
     collection?: string,
     record?: Row,
+    signal?: AbortSignal,
   ) {
-    const res = await fetch("/api/central", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, payload, collection, record,
-        returnState: ["upsert", "profileUpdate", "schedulePublish"].includes(action) }),
-    });
-    const json = await res.json();
-    if (res.status === 401) {
-      setLogin(true);
-      throw new Error("Entre com seu usuário para acessar a Central.");
+    const mutating = !["bootstrap", "requestUpdates"].includes(action);
+    if (mutating) { pendingMutations.current++; stateVersion.current++; }
+    try {
+      const res = await fetch("/api/central", {
+        method: "POST",
+        cache: "no-store",
+        signal,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, payload, collection, record,
+          returnState: ["upsert", "profileUpdate", "schedulePublish"].includes(action) }),
+      });
+      const json = await res.json();
+      if (res.status === 401) {
+        setLogin(true);
+        throw new Error("Entre com seu usuário para acessar a Central.");
+      }
+      if (!res.ok || json.error)
+        throw new Error(json.error || "Não foi possível concluir.");
+      return json;
+    } finally {
+      if (mutating) { pendingMutations.current--; stateVersion.current++; }
     }
-    if (!res.ok || json.error)
-      throw new Error(json.error || "Não foi possível concluir.");
-    return json;
   }
   async function reload() {
     const r = await call("bootstrap");
@@ -399,6 +414,8 @@ export default function Central() {
     return r;
   }
   function applyState(result: { data: CentralState; member: Row; calendarWarning?: string }) {
+    stateVersion.current++;
+    setRequestSyncError(false);
     setData(current => ({ ...result.data, events: result.data.events || current.events }));
     setCurrentUser(result.member.id);
     setPchMember(current => result.data.members.some(m => m.id === current && m.active) ? current : result.member.id);
@@ -475,6 +492,21 @@ export default function Central() {
       cancelled = true;
     };
   }, []);
+  useEffect(() => {
+    if (!loaded || mode !== "live" || publicView || login || !["dashboard", "requests", "notices"].includes(navId)) return;
+    return startLiveRefresh({
+      canRefresh: () => !pendingMutations.current && !refreshContext.current.busy && !refreshContext.current.modal,
+      refresh: async signal => {
+        const version = stateVersion.current;
+        const result = await call("requestUpdates", undefined, undefined, undefined, signal);
+        // A late read must not undo a status change or a notice marked as read.
+        if (signal.aborted || version !== stateVersion.current || pendingMutations.current) return;
+        setData(current => ({ ...current, requests: result.data.requests, notices: result.data.notices }));
+        setRequestSyncError(false);
+      },
+      onError: () => setRequestSyncError(true),
+    });
+  }, [loaded, mode, publicView, login, navId]);
   useEffect(() => {
     if (loaded && mode === "preview") {
       try {
@@ -1863,6 +1895,7 @@ export default function Central() {
   }
   const renderRequests = () => (
     <section className="panel">
+      {requestSyncError && <p className="hint" role="status">Não foi possível atualizar a lista agora. Uma nova tentativa será feita automaticamente.</p>}
       <div className="section-head">
         <div className="search-input">
           <Search size={18} />

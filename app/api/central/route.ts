@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     if (
       ![
         "bootstrap",
+        "requestUpdates",
         "publicInfo",
         "publicRequest",
         "publicRequestUpload",

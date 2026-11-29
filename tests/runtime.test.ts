@@ -138,3 +138,38 @@ test("editar somente a prioridade preserva o status e concluir preserva a priori
   await service.upsert("requests", { id: "r", status: "Concluída" }, tables.members[0]);
   assert.equal(tables.requests[0].priority, "Alta");
 });
+
+test("consulta automática encontra pedidos novos e alterações sem reler todo o sistema ou gravar", async () => {
+  const { dependencies, calls, token, tables } = fixture();
+  const refresh = () => runCentral("requestUpdates", {}, undefined, undefined, token, "ip", false, dependencies);
+  assert.deepEqual((await refresh()).data.requests, []);
+  const created = await runCentral("publicRequest", { teacher: "Professor", title: "Pedido novo", classId: "class", copies: 1,
+    color: "Preto e branco", paper: "A4 comum", date: "2099-12-31", files: [], printAcknowledged: true }, undefined, undefined, "", "ip", false, dependencies);
+  assert.equal(created.ok, true); calls.length = 0;
+  const result = await refresh();
+  assert.deepEqual(result.data.requests.map((r: any) => r.id), [created.protocol]);
+  assert.equal(result.data.requests[0].title, "Pedido novo");
+  assert.equal(result.data.notices.length, 1);
+  assert.deepEqual(Object.keys(result.data).sort(), ["notices", "requests"]);
+  assert.deepEqual(calls, [{ kind: "load", keys: ["members", "credentials", "sessions", "requests", "notices"] }]);
+  assert.ok(!JSON.stringify(result).includes("passwordCiphertext"));
+  tables.requests[0].status = "Concluída";
+  assert.equal((await refresh()).data.requests[0].status, "Concluída");
+});
+
+test("consulta automática mantém avisos privados e estado de leitura por pessoa; exige sessão válida", async () => {
+  const { dependencies, calls, token, tables } = fixture();
+  assert.equal((await runCentral("requestUpdates", {}, undefined, undefined, "", "ip", false, dependencies)).code, 401);
+  assert.equal(calls.length, 0);
+  tables.sessions[0].memberId = "team";
+  tables.notices = [
+    { id: "admin-only", audience: "Administrador", date: "2026-01-01" },
+    { id: "someone-else", audience: "Escala", recipientIds: ["other"], date: "2026-01-02" },
+    { id: "mine", audience: "Escala", recipientIds: ["team"], readBy: ["team"], date: "2026-01-03" },
+    { id: "all", audience: "Todos", readBy: ["admin"], date: "2026-01-04" },
+  ];
+  const result = await runCentral("requestUpdates", {}, undefined, undefined, token, "ip", false, dependencies);
+  assert.deepEqual(result.data.notices.map((n: any) => [n.id, n.read]), [["all", false], ["mine", true]]);
+  tables.credentials[1].revision = "revoked";
+  assert.equal((await runCentral("requestUpdates", {}, undefined, undefined, token, "ip", false, dependencies)).code, 401);
+});

@@ -74,6 +74,7 @@ Nas solicitações, selecionar **Outro** em Tipo de papel exibe **Qual tipo de p
 ## Otimizações da versão 1.0
 
 - Carregamento inicial em uma requisição; acessos sem sessão não consultam a planilha privada.
+- Solicitações e avisos são atualizados automaticamente a cada 30 segundos nas telas Visão geral, Solicitações e Notificações, e ao retornar à aba ou à conexão. A consulta autenticada lê somente acesso, pedidos e avisos, sem calendário, anexos ou escritas. Pausa em abas ocultas, sem conexão e durante formulários/gravações; falhas repetidas aumentam o intervalo até dois minutos. Respostas anteriores a uma gravação são descartadas para não desfazer alterações locais.
 - Gravações autenticadas devolvem o estado já validado, dispensando outra chamada de bootstrap. Edições rápidas no mesmo navegador são salvas em sequência.
 - Login, formulário público, cofre, e-mail e manutenção carregam somente as abas necessárias. Somente as colunas A e B são lidas; a coluna C continua sendo escrita para manter o histórico de atualização.
 - Quando não há fila, backup semanal vencido ou sessões expiradas, a manutenção usa uma leitura agrupada e nenhuma transação de escrita.
